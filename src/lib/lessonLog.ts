@@ -1,7 +1,7 @@
 import type { AppData, CalEvent } from './types'
-import { fromMinutes, toMinutes } from './date'
+import { addDays, fromMinutes, toMinutes } from './date'
 import { uid } from './util'
-import { isOff } from './status'
+import { happened, isOff } from './status'
 
 export interface LessonEntry {
   studentId?: string
@@ -46,4 +46,16 @@ export function recordLesson(d: AppData, x: LessonEntry): { event: CalEvent; bef
     return { event: { id: uid(), kind: 'ozel', studentId: x.studentId, title: st?.name ?? '', date: x.date, start, end, fee: st?.fee, createdAt: Date.now(), ...patch } }
   }
   return { event: { id: uid(), kind: 'kurum', groupCode: x.groupCode, title: x.groupCode ?? '', date: x.date, start, end, hours: last?.hours ?? 1, createdAt: Date.now(), ...patch } }
+}
+
+/**
+ * Ders Defteri: yapılmış ama konusu yazılmamış dersler (yeniden eskiye).
+ * "Sorma" denmiş sınıf/öğrenciler ve kişisel etkinlikler hariç. days verilirse son N gün.
+ */
+export function pendingLogs(d: AppData, today: string, now: string, days?: number): CalEvent[] {
+  const from = days ? addDays(today, -days) : ''
+  return d.events
+    .filter((e) => e.kind !== 'diger' && !e.topic && e.status !== 'done' && !isOff(e) && e.date >= from && happened(e, today, now))
+    .filter((e) => !(e.groupCode && d.groups[e.groupCode]?.noLog) && !(e.studentId && d.students.find((s) => s.id === e.studentId)?.noLog))
+    .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start))
 }

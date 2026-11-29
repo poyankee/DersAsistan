@@ -9,7 +9,7 @@ import type { CalEvent, Payment, PayWhen, Student } from '../lib/types'
 import { deletePayment, deleteStudent, getData, newStudent, saveEvents, savePayment, saveStudent, useData, savedToast } from '../lib/store'
 import { PAY_WHEN_LABEL, financeLine, payWhenOf, studentFinance, type StudentFinance } from '../lib/finance'
 import { addDays, formatDMY, formatDMYDay, todayISO } from '../lib/date'
-import { PALETTE, money, uid } from '../lib/util'
+import { GRADES, PALETTE, gradeLabel, money, uid } from '../lib/util'
 import Modal from './Modal'
 import StudentProfile from './StudentProfile'
 
@@ -31,6 +31,13 @@ export default function StudentsPage({ openEvent, selected, onSelect, payPick, o
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<Sort>('ad')
   const [bulkFee, setBulkFee] = useState(false)
+  const [grade, setGrade] = useState<string>('')
+  // Sınıf süzgeci: yalnızca öğrencilerde kullanılan sınıflar, sıralı
+  const grades = useMemo(() => {
+    const set = new Set(data.students.filter((s) => (showInactive || s.active) && s.grade).map((s) => s.grade!))
+    const order = (g: string) => (GRADES.includes(g) ? GRADES.indexOf(g) : 100)
+    return [...set].sort((a, b) => order(a) - order(b) || a.localeCompare(b, 'tr'))
+  }, [data.students, showInactive])
   const cur = data.settings.currency
 
   const rows = useMemo(() => {
@@ -39,14 +46,15 @@ export default function StudentsPage({ openEvent, selected, onSelect, payPick, o
     for (const e of data.events) if (e.studentId && happened(e) && (last.get(e.studentId) ?? '') < e.date) last.set(e.studentId, e.date)
     return data.students
       .filter((s) => showInactive || s.active)
-      .filter((s) => !ql || [s.name, s.parentName, s.notes].some((x) => x?.toLocaleLowerCase('tr').includes(ql)))
+      .filter((s) => !grade || (grade === '-' ? !s.grade : s.grade === grade))
+      .filter((s) => !ql || [s.name, s.parentName, s.notes, gradeLabel(s.grade)].some((x) => x?.toLocaleLowerCase('tr').includes(ql)))
       .map((s) => ({ s, f: studentFinance(data, s, today), last: last.get(s.id) ?? '' }))
       .sort((a, b) =>
         sort === 'borc' ? b.f.overdue - a.f.overdue || b.f.debt - a.f.debt
         : sort === 'son' ? b.last.localeCompare(a.last)
         : a.s.name.localeCompare(b.s.name, 'tr'),
       )
-  }, [data, showInactive, q, sort, today])
+  }, [data, showInactive, q, sort, today, grade])
 
   const nextLesson = useMemo(() => {
     const m = new Map<string, CalEvent>()
@@ -110,12 +118,23 @@ export default function StudentsPage({ openEvent, selected, onSelect, payPick, o
           <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Pasifler</label>
         </div>
       )}
+      {grades.length > 0 && (
+        <div className="chips grade-filter" role="group" aria-label="Sınıfa göre süz">
+          <button className={'chip' + (!grade ? ' sel' : '')} onClick={() => setGrade('')}>Tümü</button>
+          {grades.map((g) => (
+            <button key={g} className={'chip' + (grade === g ? ' sel' : '')} onClick={() => setGrade(grade === g ? '' : g)}>
+              {gradeLabel(g)} <span className="muted">{data.students.filter((s) => (showInactive || s.active) && s.grade === g).length}</span>
+            </button>
+          ))}
+          {data.students.some((s) => (showInactive || s.active) && !s.grade) && <button className={'chip' + (grade === '-' ? ' sel' : '')} onClick={() => setGrade(grade === '-' ? '' : '-')}>Sınıfı yok</button>}
+        </div>
+      )}
       {data.students.length === 0 ? (
         <div className="empty-hint">
           <p>Henüz öğrenci eklemediniz. Öğrenci ekleyip ders ücretini girin; ders yapıldıkça ücret hesabına yazılır, ödeme aldıkça düşer.</p>
         </div>
       ) : rows.length === 0 ? (
-        <p className="muted pad">"{q}" ile eşleşen öğrenci yok.</p>
+        <p className="muted pad">{q ? `"${q}" ile eşleşen öğrenci yok.` : 'Bu süzgece uyan öğrenci yok.'}</p>
       ) : (
         <div className="cards">
           {rows.map(({ s, f }) => {
@@ -126,7 +145,7 @@ export default function StudentsPage({ openEvent, selected, onSelect, payPick, o
                 <div className="card-top">
                   <i className="avatar" style={{ background: s.color }}>{s.name.slice(0, 1).toLocaleUpperCase('tr')}</i>
                   <div className="grow">
-                    <b>{s.name}{f.debt > 0 && <i className={'pay-flag' + (f.overdue > 0 ? ' late' : '')} title="Ödeme bekliyor" />}</b>
+                    <b>{s.name}{f.debt > 0 && <i className={'pay-flag' + (f.overdue > 0 ? ' late' : '')} title="Ödeme bekliyor" />}{s.grade && <em className="grade-tag">{gradeLabel(s.grade)}</em>}</b>
                     <div className="muted small">{next ? `Sıradaki: ${formatDMYDay(next.date)} ${next.start}` : 'Planlı ders yok'}</div>
                   </div>
                 </div>
@@ -227,6 +246,7 @@ export function StudentForm({ initial, onClose, onDeleted }: { initial: Student;
       }
     >
       <label className="field"><span>Ad Soyad</span><input autoFocus value={s.name} onChange={(e) => set('name', e.target.value)} /></label>
+      <GradeField value={s.grade} onChange={(v) => set('grade', v)} />
       <div className="row">
         <label className="field grow"><span>Ders ücreti ({data.settings.currency})</span><input type="number" inputMode="numeric" min={0} value={s.fee} onChange={(e) => set('fee', Number(e.target.value))} /></label>
         <label className="field grow"><span>Ders başı masraf (yol, materyal)</span><input type="number" inputMode="numeric" min={0} value={s.lessonCost ?? ''} onChange={(e) => setS({ ...s, lessonCost: e.target.value === '' ? undefined : Number(e.target.value) })} placeholder="isteğe bağlı" /></label>
@@ -456,5 +476,37 @@ function BulkFeeModal({ onClose }: { onClose: () => void }) {
         </table>
       </div>
     </Modal>
+  )
+}
+
+/** Sınıf seçimi: 1–12, Mezun, sınav hazırlıkları; listede yoksa "Diğer…" ile yazılır */
+function GradeField({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
+  const custom = !!value && !GRADES.includes(value)
+  const [other, setOther] = useState(custom)
+  return (
+    <div className="field">
+      <span>Sınıfı / hazırlandığı sınav</span>
+      <div className="row wrap" style={{ minHeight: 0, gap: 8 }}>
+        <select
+          value={other ? '__diger' : value ?? ''}
+          onChange={(e) => {
+            if (e.target.value === '__diger') {
+              setOther(true)
+              onChange(undefined)
+            } else {
+              setOther(false)
+              onChange(e.target.value || undefined)
+            }
+          }}
+          aria-label="Sınıf"
+        >
+          <option value="">Belirtilmedi</option>
+          <optgroup label="Okul">{GRADES.filter((g) => /^\d+$/.test(g)).map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}</optgroup>
+          <optgroup label="Hazırlık ve diğer">{GRADES.filter((g) => !/^\d+$/.test(g)).map((g) => <option key={g} value={g}>{g}</option>)}</optgroup>
+          <option value="__diger">Diğer…</option>
+        </select>
+        {other && <input autoFocus value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)} placeholder="ör. Yüksek lisans, Almanca A2" aria-label="Diğer sınıf" />}
+      </div>
+    </div>
   )
 }

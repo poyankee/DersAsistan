@@ -10,13 +10,49 @@
 [data-scene="lavanta"]   { --sc-sky1: #b49ccb; --sc-sky2: #efe0ea; --sc-sun: #fbe7ef; --sc-m3: #c5b2d3; --sc-m2: #a18bb8; --sc-m1: #7f6a98; --sc-tree: #483c60; --sc-tree2: #6f5f8a; --sc-side1: #3f3452; --sc-side2: #74628d; --sc-trunk: #3f3452; }
 [data-scene] { --sc-moon: #f4eccf; --sc-lake: #c9d9e3; --sc-snow: #ffffff; --sc-leaf: #e0782c; --sc-leaf2: #c9551e; }
 
-/* Gece renkleri: "Gece" teması ve koyu tema */
-[data-scene="gece"], :root[data-theme="dark"][data-scene] {
+/* Gece renkleri. "Gece" teması lacivert; diğer temalar koyu modda kendi tonlarının gece hâlini alır,
+   böylece kenar menüsü, manzara ve kartlar aynı renk ailesinde kalır. */
+[data-scene="gece"] {
   --sc-sky1: #151a30; --sc-sky2: #39406a; --sc-sun: #f4eccf; --sc-m3: #3a4168; --sc-m2: #2b3154; --sc-m1: #1d2240; --sc-tree: #10142a; --sc-tree2: #232947; --sc-lake: #4b5584; --sc-snow: #c9d2ea; --sc-side1: #151a2e; --sc-side2: #2c3356; --sc-trunk: #10142a; --sc-leaf: #9a5a3a; --sc-leaf2: #7c4730;
 }
+:root[data-theme="dark"][data-scene]:not([data-scene="gece"]) {
+  --sc-sky1: hsl(var(--h) 22% 8%); --sc-sky2: hsl(var(--h) 20% 17%); --sc-sun: #f1e6cc; --sc-moon: #f1e6cc;
+  --sc-m3: hsl(var(--h) 16% 23%); --sc-m2: hsl(var(--h) 15% 17%); --sc-m1: hsl(var(--h) 14% 12%);
+  --sc-tree: hsl(var(--h) 18% 7%); --sc-tree2: hsl(var(--h) 14% 14%); --sc-lake: hsl(var(--h) 18% 26%); --sc-snow: hsl(var(--h) 20% 70%);
+  --sc-side1: hsl(var(--h) 20% 9%); --sc-side2: hsl(var(--h) 18% 15%); --sc-trunk: hsl(var(--h) 18% 7%);
+  --sc-leaf: hsl(24 45% 38%); --sc-leaf2: hsl(16 45% 30%);
+}
 @media (prefers-color-scheme: dark) {
-  :root[data-scene]:not([data-theme="light"]) {
-    --sc-sky1: #151a30; --sc-sky2: #39406a; --sc-sun: #f4eccf; --sc-m3: #3a4168; --sc-m2: #2b3154; --sc-m1: #1d2240; --sc-tree: #10142a; --sc-tree2: #232947; --sc-lake: #4b5584; --sc-snow: #c9d2ea; --sc-side1: #151a2e; --sc-side2: #2c3356; --sc-trunk: #10142a; --sc-leaf: #9a5a3a; --sc-leaf2: #7c4730;
+  :root[data-scene]:not([data-theme="light"]):not([data-scene="gece"]) {
+    --sc-sky1: hsl(var(--h) 22% 8%); --sc-sky2: hsl(var(--h) 20% 17%); --sc-sun: #f1e6cc; --sc-moon: #f1e6cc;
+    --sc-m3: hsl(var(--h) 16% 23%); --sc-m2: hsl(var(--h) 15% 17%); --sc-m1: hsl(var(--h) 14% 12%);
+    --sc-tree: hsl(var(--h) 18% 7%); --sc-tree2: hsl(var(--h) 14% 14%); --sc-lake: hsl(var(--h) 18% 26%); --sc-snow: hsl(var(--h) 20% 70%);
+    --sc-side1: hsl(var(--h) 20% 9%); --sc-side2: hsl(var(--h) 18% 15%); --sc-trunk: hsl(var(--h) 18% 7%);
+    --sc-leaf: hsl(24 45% 38%); --sc-leaf2: hsl(16 45% 30%);
+  }
+}
+
+/* Koyu yüzeyler: düşük doygunlukta, temanın tonunda (kahve temada sıcak koyu, kışta soğuk koyu) */
+:root[data-theme="dark"][data-scene] {
+  --bg: hsl(var(--h) 16% 7%); --bg-art: radial-gradient(900px 520px at 100% -10%, hsl(var(--h2) 30% 16% / .5), transparent 70%);
+  --surface: hsl(var(--h) 13% 11%); --surface-2: hsl(var(--h) 12% 15%); --surface-3: hsl(var(--h) 11% 20%);
+  --glass: hsl(var(--h) 13% 11% / .8); --primary-soft: hsl(var(--h) 22% 19%);
+  --text: hsl(var(--h) 22% 93%); --text-2: hsl(var(--h) 12% 78%); --muted: hsl(var(--h) 8% 60%);
+  --line: hsl(var(--h) 11% 19%); --line-strong: hsl(var(--h) 10% 27%);
+  --primary: hsl(var(--h) calc(var(--s) + 12%) 62%); --primary-2: hsl(var(--h2) calc(var(--s) + 12%) 56%);
+  --grad: linear-gradient(135deg, hsl(var(--h) calc(var(--s) + 10%) 54%), hsl(var(--h) calc(var(--s) + 6%) 42%));
+  --primary-text: #fff; --glow: hsl(var(--h) 40% 40% / .45);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-scene]:not([data-theme="light"]):not([data-theme="dark"]) {
+    --bg: hsl(var(--h) 16% 7%); --bg-art: radial-gradient(900px 520px at 100% -10%, hsl(var(--h2) 30% 16% / .5), transparent 70%);
+    --surface: hsl(var(--h) 13% 11%); --surface-2: hsl(var(--h) 12% 15%); --surface-3: hsl(var(--h) 11% 20%);
+    --glass: hsl(var(--h) 13% 11% / .8); --primary-soft: hsl(var(--h) 22% 19%);
+    --text: hsl(var(--h) 22% 93%); --text-2: hsl(var(--h) 12% 78%); --muted: hsl(var(--h) 8% 60%);
+    --line: hsl(var(--h) 11% 19%); --line-strong: hsl(var(--h) 10% 27%);
+    --primary: hsl(var(--h) calc(var(--s) + 12%) 62%); --primary-2: hsl(var(--h2) calc(var(--s) + 12%) 56%);
+    --grad: linear-gradient(135deg, hsl(var(--h) calc(var(--s) + 10%) 54%), hsl(var(--h) calc(var(--s) + 6%) 42%));
+    --primary-text: #fff; --glow: hsl(var(--h) 40% 40% / .45);
   }
 }
 
@@ -50,12 +86,6 @@
   --line-strong: hsl(var(--h) 24% 80%);
   --grad: linear-gradient(135deg, hsl(var(--h) var(--s) calc(var(--l) + 8%)), hsl(var(--h) var(--s) calc(var(--l) - 4%)));
   --shadow-sm: 0 1px 2px hsl(var(--h) 40% 25% / .05), 0 4px 14px -4px hsl(var(--h) 40% 25% / .08);
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-scene]:not([data-theme="light"]):not([data-theme="dark"]) {
-    --bg: hsl(var(--h) 22% 7%); --surface: hsl(var(--h) 16% 11.5%); --surface-2: hsl(var(--h) 15% 15%); --surface-3: hsl(var(--h) 14% 20%);
-    --text: hsl(var(--h) 25% 94%); --text-2: hsl(var(--h) 14% 80%); --muted: hsl(var(--h) 10% 62%); --line: hsl(var(--h) 14% 19%); --line-strong: hsl(var(--h) 12% 28%);
-  }
 }
 
 /* ---------- Kenar çubuğu: koyu, alt kısmında manzara ---------- */

@@ -18,3 +18,9 @@ export function money(n: number, currency = '₺'): string {
 }
 
 export { downloadFile } from './native'
+
+/** Öğrenci sınıfı seçenekleri; listede olmayan değerler "Diğer" ile yazılır */
+export const GRADES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'Mezun', 'Üniversite hazırlık', 'LGS hazırlık', 'KPSS', 'DGS', 'ALES', 'YDS', 'Üniversite']
+
+/** "8" → "8. sınıf"; diğerleri olduğu gibi */
+export const gradeLabel = (g?: string) => (!g ? '' : /^\d+$/.test(g) ? `${g}. sınıf` : g)

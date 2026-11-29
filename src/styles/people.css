@@ -118,3 +118,29 @@
 .single-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .single-list li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
 .single-list .grow { flex: 1; }
+.grade-filter { margin: -4px 0 14px; }
+.grade-filter .chip span { margin-left: 4px; font-size: 12px; }
+.grade-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 11.5px; font-weight: 650; vertical-align: 2px; background: var(--primary-soft); color: var(--primary); }
+
+/* ---------- Ders Defteri ---------- */
+.book-filters { flex-wrap: wrap; gap: 10px; }
+.book-filters select { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--surface); min-width: 200px; }
+.book-day h4 { margin: 18px 0 8px; }
+.book-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.book-list li { --ev: var(--primary); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; box-shadow: inset 4px 0 0 var(--ev), var(--shadow-sm); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bl-name { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; min-width: 180px; text-align: left; }
+.bl-name i { width: 9px; height: 9px; border-radius: 50%; background: var(--ev); flex: none; }
+.bl-name small { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.bl-input { flex: 1; min-width: 240px; display: flex; gap: 6px; }
+.bl-input input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+.bl-input input:focus { outline: none; border-color: var(--primary); background: var(--surface); }
+.bl-btn { flex: none; width: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.bl-btn:hover { color: var(--text); background: var(--surface-2); }
+.bl-btn.ok { background: var(--grad); color: var(--primary-text); border: 0; }
+.bl-btn.ok:disabled { opacity: .4; cursor: default; }
+.book-list.written li { padding: 0; }
+.bl-row { width: 100%; display: flex; flex-direction: column; gap: 4px; border: 0; background: none; padding: 10px 14px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.bl-topic { font-size: 14.5px; }
+.bl-hw { color: var(--muted); }
+.book-muted { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 22px; padding-top: 14px; border-top: 1px dashed var(--line-strong); }
+.book-muted .muted { display: inline-flex; align-items: center; gap: 4px; }

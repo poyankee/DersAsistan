@@ -219,7 +219,8 @@ body.dragging-now, body.dragging-now * { cursor: grabbing !important; user-selec
 
 /* Sağ panel */
 .cal-side { width: 340px; flex: none; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; padding-bottom: 4px; }
-@media (max-width: 1180px) { .cal-side { display: none; } }
+@media (max-width: 1300px) { .cal-side { width: 290px; } .cs-quick { grid-template-columns: repeat(2, 1fr); } .cs-date b { font-size: 22px; } }
+@media (max-width: 960px) { .cal-side { display: none; } }
 .cs-date { position: relative; overflow: hidden; border-radius: 22px; padding: 18px 20px 20px; min-height: 140px; background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 10%, var(--surface)), var(--surface)); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
 .cs-date > :not(.cs-scene) { position: relative; z-index: 1; max-width: 62%; }
 .cs-date small { font-weight: 600; color: var(--text-2); }

@@ -1,4 +1,5 @@
 import { tap } from '../lib/a11y'
+import { gradeLabel } from '../lib/util'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { isOff } from '../lib/status'
@@ -45,7 +46,7 @@ export default function StudentProfile({ student, onBack, onEdit, onPay, onPayNo
         <button className="icon-btn" onClick={onBack} aria-label="Geri"><ChevronLeft size={22} /></button>
         <i className="avatar lg" style={{ background: student.color }}>{student.name.slice(0, 1).toLocaleUpperCase('tr')}</i>
         <div className="grow">
-          <h2>{student.name}</h2>
+          <h2>{student.name}{student.grade && <em className="grade-tag">{gradeLabel(student.grade)}</em>}</h2>
           <div className="muted small">{next ? `Sıradaki ders: ${formatDMYDay(next.date)} ${next.start}` : 'Planlı ders yok'}</div>
         </div>
         <button className="btn" onClick={() => setShowView(true)} title="Öğrenciye gösterilebilir sade ekran"><Eye size={16} /><span className="hide-mobile"> Öğrenci görünümü</span></button>

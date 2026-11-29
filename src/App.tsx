@@ -1,10 +1,12 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { BarChart3, BookOpen, CalendarDays, CalendarPlus, GraduationCap, Home, LayoutGrid, ListTodo, Plus, School, Search, Settings, UserRound, Users, Wallet } from 'lucide-react'
+import { BarChart3, BookOpen, NotebookPen, PanelLeftClose, PanelLeftOpen, CalendarDays, CalendarPlus, GraduationCap, Home, LayoutGrid, ListTodo, Plus, School, Search, Settings, UserRound, Users, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import CalendarPage from './components/CalendarPage'
 import PeoplePage, { type PeopleView } from './components/PeoplePage'
 import TodayPage from './components/TodayPage'
 import TasksPage from './components/TasksPage'
+import LessonBookPage from './components/LessonBookPage'
+import { pendingLogs } from './lib/lessonLog'
 import EventModal from './components/EventModal'
 import EventPeek from './components/EventPeek'
 import Toasts from './components/Toasts'
@@ -14,7 +16,7 @@ import Modal from './components/Modal'
 import { ExamForm, TaskForm, newExam, newTask } from './components/TaskExamForms'
 import type { CalEvent, Exam, Task } from './lib/types'
 import { getData, isReady, setData, takeLoadNotice, undoLast, useData } from './lib/store'
-import { applyAccent } from './lib/accent'
+import { accentOf, applyAccent } from './lib/accent'
 import { useScene } from './lib/useScene'
 import Landscape from './components/Landscape'
 import SearchModal from './components/SearchModal'
@@ -35,7 +37,7 @@ const SettingsPage = lazy(() => import('./components/SettingsPage'))
 
 export type Tab = NavTab | 'ayarlar'
 
-const ICONS: Record<NavTab, LucideIcon> = { bugun: Home, takvim: CalendarDays, gorevler: ListTodo, ozel: Users, siniflar: School, kisisel: UserRound, odemeler: Wallet, ozet: BarChart3 }
+const ICONS: Record<NavTab, LucideIcon> = { bugun: Home, takvim: CalendarDays, defter: NotebookPen, gorevler: ListTodo, ozel: Users, siniflar: School, kisisel: UserRound, odemeler: Wallet, ozet: BarChart3 }
 /** Telefonda alt menüde gösterilen sayfa sayısı (geri kalanı "Menü"de) */
 const BOTTOM_COUNT = 4
 const PEOPLE_VIEW: Partial<Record<Tab, PeopleView>> = { ozel: 'ogrenci', siniflar: 'sinif', kisisel: 'kisisel' }
@@ -58,6 +60,7 @@ export default function App() {
   const [payTab, setPayTab] = useState<{ tab: PayTab; n: number } | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
   const order = navOrder(data.settings)
+  const bookCount = pendingLogs(data, todayISO(), nowHM(), 7).length
   const TABS = order.map((id) => ({ id, label: NAV_LABEL[id], short: NAV_LABEL[id], icon: ICONS[id] }))
   const goBills = (t: PayTab = 'gider') => {
     setPayTab({ tab: t, n: Date.now() })
@@ -85,6 +88,25 @@ export default function App() {
     return () => clearTimeout(t)
   }, [])
 
+  // Kenar menüsü varsayılan olarak dar; tercih bu cihazda saklanır
+  const [rail, setRail] = useState(() => {
+    try {
+      return localStorage.getItem('side-wide') !== '1'
+    } catch {
+      return true
+    }
+  })
+  const toggleRail = () => {
+    setRail((r) => {
+      try {
+        localStorage.setItem('side-wide', r ? '1' : '0')
+      } catch {
+        /* önemsiz */
+      }
+      return !r
+    })
+  }
+
   // Tema ve yazı boyutu
   const scene = useScene()
   useEffect(() => {
@@ -98,6 +120,13 @@ export default function App() {
     if (scene) root.setAttribute('data-scene', scene.id)
     else root.removeAttribute('data-scene')
     applyAccent(scene ?? data.settings.accent)
+    // Açılış ekranı bir sonraki açılışta bu temanın renkleriyle çizilsin
+    const a = scene ?? accentOf(data.settings.accent)
+    try {
+      localStorage.setItem('da-splash', JSON.stringify({ h: a.h, s: a.s, l: a.l, dark: theme === 'dark' ? true : theme === 'light' ? false : 'auto' }))
+    } catch {
+      /* önemsiz */
+    }
   }, [data.settings.theme, data.settings.fontScale, data.settings.accent, scene])
 
   // Uygulama kilidi: açılışta ve 1 dakikadan uzun arka planda kaldıktan sonra
@@ -204,7 +233,7 @@ export default function App() {
   )
 
   return (
-    <div className="app">
+    <div className={'app' + (rail ? ' rail' : '')}>
       <aside className="sidebar">
         <div className="brand">
           {scene ? <span className="brand-mark" aria-hidden><BookOpen size={20} /></span> : <img src="./icon.svg" alt="" width={34} height={34} />}
@@ -213,7 +242,7 @@ export default function App() {
             <small>Öğretmen ajandası</small>
           </div>
         </div>
-        <button className="btn primary create-btn" onClick={() => setFabOpen(true)}><Plus size={18} /> Yeni</button>
+        <button className="btn primary create-btn" onClick={() => setFabOpen(true)} title="Yeni"><Plus size={20} /> <span>Yeni</span></button>
         <button className="btn ghost side-search" onClick={() => setSearching(true)} title="Ara"><Search size={17} /> <span>Ara…</span></button>
         <SyncBadge onClick={() => go('ayarlar')} />
         <nav className="side-nav">
@@ -222,6 +251,7 @@ export default function App() {
               <t.icon size={19} strokeWidth={2} />
               <span>{t.label}</span>
               {t.id === 'ozel' && reminders.length > 0 && <em className="nav-badge" aria-label={`${reminders.length} ödeme bekleniyor`}>{reminders.length}</em>}
+              {t.id === 'defter' && bookCount > 0 && <em className="nav-badge soft" aria-label={`${bookCount} ders kaydı bekliyor`}>{bookCount}</em>}
             </button>
           ))}
         </nav>
@@ -232,13 +262,17 @@ export default function App() {
             <span>Ayarlar</span>
           </button>
         </nav>
+        <button className="side-toggle" onClick={toggleRail} aria-label={rail ? 'Menüyü genişlet' : 'Menüyü daralt'} title={rail ? 'Menüyü genişlet' : 'Menüyü daralt'}>
+          {rail ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+        </button>
         {scene && <div className="side-scene"><Landscape scene={scene} variant="side" /></div>}
       </aside>
 
       <main className="content">
         <div key={tab} className="page-anim">
-        {tab === 'bugun' && <TodayPage openEvent={openEvent} goCalendar={goCalendar} goSettings={() => go('ayarlar')} onSearch={() => setSearching(true)} openTask={setTask} goBills={() => goBills('gider')} goTasks={() => go('gorevler')} onNewEvent={newEvent} onNewTask={() => setTask(newTask())} goReports={() => go('ozet')} reminderCount={reminders.length} onReminders={() => setRemindOpen(true)} onOpenExam={setExam} onAddExam={() => setExam(newExam())} />}
+        {tab === 'bugun' && <TodayPage openEvent={openEvent} goCalendar={goCalendar} goSettings={() => go('ayarlar')} onSearch={() => setSearching(true)} openTask={setTask} goBills={() => goBills('gider')} goTasks={() => go('gorevler')} onNewEvent={newEvent} onNewTask={() => setTask(newTask())} goReports={() => go('ozet')} reminderCount={reminders.length} onReminders={() => setRemindOpen(true)} onOpenExam={setExam} onAddExam={() => setExam(newExam())} goBook={() => go('defter')} />}
         {tab === 'gorevler' && <TasksPage onOpen={setTask} />}
+        {tab === 'defter' && <LessonBookPage openEvent={openEvent} />}
         {tab === 'odemeler' && <PaymentsPage key={payTab?.n ?? 0} initial={payTab?.tab} openStudent={openStudent} />}
         {tab === 'takvim' && (
           <CalendarPage

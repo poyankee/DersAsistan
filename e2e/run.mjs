@@ -377,7 +377,7 @@ test('ödeme hatırlatıcısı: menü baloncuğu, alındı işaretleme, sonra', 
     { id: 'g0', kind: 'ozel', studentId: 's1', date: '2026-11-12', start: '09:00', end: '10:00', title: 'Gül', status: 'planned', fee: 600, createdAt: 1 },
     { id: 'g1', kind: 'ozel', studentId: 's1', date: '2026-11-16', start: '09:00', end: '10:00', title: 'Gül', status: 'planned', fee: 600, createdAt: 1 },
   ] })
-  assert.equal(await page.locator('.side-nav .nav-badge').innerText(), '2')
+  assert.equal(await page.locator('.side-nav .nav-badge:not(.soft)').innerText(), '2')
   await nav('Öğrenciler')
   // Liste ekranında tutar görünmez, yalnızca sayı
   const banner = await page.locator('.remind-banner').innerText()
@@ -387,7 +387,7 @@ test('ödeme hatırlatıcısı: menü baloncuğu, alındı işaretleme, sonra', 
   await page.locator('.remind-list li').first().getByRole('button', { name: /Alındı/ }).click()
   await page.locator('.remind-list li').first().getByRole('button', { name: /Sonra/ }).click()
   assert.match(await page.locator('.modal').innerText(), /Bekleyen ödeme yok/)
-  assert.equal(await page.locator('.side-nav .nav-badge').count(), 0)
+  assert.equal(await page.locator('.side-nav .nav-badge:not(.soft)').count(), 0)
   const pays = await page.evaluate(() => JSON.parse(localStorage.getItem('ders-asistan-v1')).payments)
   assert.equal(pays.length, 1)
   assert.equal(pays[0].amount, 600)
@@ -430,7 +430,7 @@ test('Gelirlerim: kurumdan iki ödeme (5\'i ve 15\'i), puantajla karşılaştır
   for (const [amount, day] of [['1200', '05'], ['300', '15']]) {
     await page.locator('.bill-main').first().click()
     await page.locator('.modal .amount-field input').fill(amount)
-    await page.locator('.modal .date-input input, .modal input[inputmode="numeric"]').first().fill(`${day}.11.2026`).catch(() => undefined)
+    await page.locator('.modal .date-input input, .modal input[inputmode="numeric"]').first().fill(`${day}.11.2026`, { timeout: 1500 }).catch(() => undefined)
     await page.locator('.modal-foot .btn.primary').click()
   }
   assert.match(await page.locator('.bills .kpis').innerText(), /Alınan\s*1\.500/)
@@ -461,14 +461,14 @@ test('Ödemelerim: 2 ayda bir ödenen kalem yalnızca o aylarda görünür', asy
 
 test('menü: Sınıflar, Kişisel, Ödemeler ayrı; sıralama ayardan değişir', async (browser) => {
   const { page, errors, nav } = await open(browser)
-  const labels = async () => (await page.locator('.sidebar .side-nav').first().locator('button span').allInnerTexts())
-  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Öğrenciler', 'Sınıflar', 'Kişisel', 'Ödemeler', 'Raporlar'])
+  const labels = async () => page.locator('.sidebar .side-nav').first().locator('button span').evaluateAll((els) => els.map((e) => e.textContent))
+  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Öğrenciler', 'Ders Defteri', 'Sınıflar', 'Kişisel', 'Ödemeler', 'Raporlar'])
   await nav('Ayarlar')
   await page.locator('.sn-item', { hasText: 'Menü ve ana sayfa' }).click()
   await page.getByRole('button', { name: 'Ödemeler yukarı' }).click()
   await page.getByRole('button', { name: 'Ödemeler yukarı' }).click()
   await page.locator('.menu-order li', { hasText: 'Kişisel' }).locator('input[type=checkbox]').uncheck()
-  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Öğrenciler', 'Ödemeler', 'Sınıflar', 'Raporlar'])
+  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Öğrenciler', 'Ders Defteri', 'Ödemeler', 'Sınıflar', 'Raporlar'])
   // Kişisel sayfasından kategori ekleme
   await page.locator('.menu-order li', { hasText: 'Kişisel' }).locator('input[type=checkbox]').check()
   await nav('Kişisel')
@@ -676,6 +676,42 @@ test('haftada iki gün tekrar; toplu deneme; ödemede bitiş ayı', async (brows
   await page.locator('.modal-foot .btn.primary').click()
   const bill = await page.evaluate(() => JSON.parse(localStorage.getItem('ders-asistan-v1')).bills.find((b) => b.name === 'Kira'))
   assert.equal(bill.until, '2027-06')
+  assert.deepEqual(errors, [])
+})
+
+test('Ders Defteri sayfası: konu yazma, gerek yok, sınıf için sorma; öğrenci sınıfı ve süzgeç', async (browser) => {
+  const { page, errors, nav } = await open(browser)
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('ders-asistan-v1'))
+    d.groups = { '8-H': { code: '8-H', color: '#1e88e5' } }
+    d.students = [{ id: 's1', name: 'Gül', fee: 600, active: true, color: '#43a047', grade: '8', createdAt: 1 }, { id: 's2', name: 'Emir', fee: 600, active: true, color: '#e53935', grade: 'KPSS', createdAt: 1 }]
+    const mk = (id, date, kind, extra) => ({ id, date, start: '10:00', end: '11:00', kind, status: 'planned', title: id, ...extra })
+    d.events = [mk('a', '2026-11-10', 'ozel', { studentId: 's1' }), mk('b', '2026-11-12', 'ozel', { studentId: 's2' }), mk('c', '2026-11-13', 'kurum', { groupCode: '8-H' }), mk('d', '2026-11-14', 'kurum', { groupCode: '8-H' })]
+    d.savedAt = Date.now() + 1e6
+    localStorage.setItem('ders-asistan-v1', JSON.stringify(d))
+  })
+  await page.reload()
+  await nav('Ders Defteri')
+  const list = page.locator('.book-list')
+  assert.equal(await page.locator('.book-list li').count(), 4)
+  // Konu yaz
+  await page.locator('.book-list li', { hasText: 'Gül' }).locator('input').fill('Kesirler')
+  await page.locator('.book-list li', { hasText: 'Gül' }).locator('input').press('Enter')
+  // Gerek yok
+  await page.locator('.book-list li', { hasText: 'Emir' }).getByRole('button', { name: /Gerek yok/ }).click()
+  // Sınıf için sorma: 8-H'nin iki dersi birden kalkar
+  await page.locator('.book-list li', { hasText: '8-H' }).first().getByRole('button', { name: /sorma/ }).click()
+  assert.equal(await list.count(), 0)
+  assert.match(await page.locator('.book-muted').innerText(), /8-H/)
+  // Yazılanlar
+  await page.locator('.tabs-seg button', { hasText: 'Yazılanlar' }).click()
+  assert.match(await page.locator('.book-list').innerText(), /Gül[\s\S]*Kesirler/)
+  // Öğrenci sınıfı süzgeci
+  await nav('Öğrenciler')
+  await page.locator('.grade-filter .chip', { hasText: 'KPSS' }).click()
+  const names = await page.locator('.cards .card b').allInnerTexts()
+  assert.equal(names.length, 1)
+  assert.match(names[0], /Emir/)
   assert.deepEqual(errors, [])
 })
 

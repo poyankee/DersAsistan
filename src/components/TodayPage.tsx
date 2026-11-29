@@ -20,6 +20,7 @@ import Landscape from './Landscape'
 import FreeSlotsModal from './FreeSlotsModal'
 import { AlertsBox, ExamsBox, FreeBox, PendingBox, WeekBox, quoteOfDay } from './HomeBoxes'
 import { happened } from '../lib/status'
+import { pendingLogs } from '../lib/lessonLog'
 import { useScene } from '../lib/useScene'
 
 function greeting(min: number) {
@@ -43,9 +44,10 @@ const shortName = (d: ReturnType<typeof useData>, e: CalEvent) =>
 const dayWord = (iso: string, today: string) => (iso === today ? 'Bugün' : iso === addDays(today, 1) ? 'Yarın' : `${fromISO(iso).getDate()} ${monthLabel(iso).split(' ')[0].slice(0, 3)} ${TR_DAYS_SHORT[(fromISO(iso).getDay() + 6) % 7]}`)
 
 /** Ana sayfa: selamlama, günün dersleri, sıradaki ders, hızlı işlemler, görevler, haftalık bakış, takvim, notlar, yaklaşanlar */
-export default function TodayPage({ openEvent, goCalendar, goSettings, onSearch, openTask, goBills, goTasks, onNewEvent, onNewTask, goReports, reminderCount, onReminders, onOpenExam, onAddExam }: {
+export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, onSearch, openTask, goBills, goTasks, onNewEvent, onNewTask, goReports, reminderCount, onReminders, onOpenExam, onAddExam }: {
   onOpenExam: (x: Exam) => void
   onAddExam: () => void
+  goBook?: () => void
   goBills: () => void
   goTasks: () => void
   openEvent: OpenEvent
@@ -96,7 +98,7 @@ export default function TodayPage({ openEvent, goCalendar, goSettings, onSearch,
     : undefined
   const todayAll = data.events.filter((e) => e.date === today && !isOff(e) && e.kind !== 'diger')
   const todayDone = todayAll.filter((e) => happened(e, today, nowHM())).length
-  const pendingCount = data.events.filter((e) => e.kind !== 'diger' && !isOff(e) && !e.topic && e.status !== 'done' && e.date >= addDays(today, -7) && happened(e, today, nowHM())).length
+  const pendingCount = pendingLogs(data, today, nowHM(), 7).length
   const tasksToday = data.tasks.filter((t) => !t.done && t.due && t.due <= today).length
 
   // Bildirimler: ödeme bekleyen dersler, gecikmiş ödemelerim, gecikmiş görevler
@@ -193,7 +195,7 @@ export default function TodayPage({ openEvent, goCalendar, goSettings, onSearch,
     ),
     tasks: <TasksBox openTask={openTask} goTasks={goTasks} />,
     week: <WeekBox onDay={setDay} />,
-    pending: <PendingBox openEvent={openEvent} />,
+    pending: <PendingBox openEvent={openEvent} goBook={goBook} />,
     alerts: <AlertsBox onReminders={onReminders} goBills={goBills} goTasks={goTasks} />,
     free: <FreeBox day={day} onNew={(d, a, b) => onNewEvent(d, a, b)} onFind={() => setFindFree(true)} />,
     exams: <ExamsBox onOpenExam={onOpenExam} onAddExam={onAddExam} />,

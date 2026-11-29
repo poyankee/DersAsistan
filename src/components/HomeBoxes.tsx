@@ -6,6 +6,7 @@ import { saveEvents, savedToast, subSuffix, useData, eventColor } from '../lib/s
 import { TR_DAYS_SHORT, addDays, formatDMY, fromISO, fromMinutes, nowHM, startOfWeek, toMinutes, todayISO } from '../lib/date'
 import { isOff } from '../lib/status'
 import { findFreeGaps } from '../lib/freeSlots'
+import { pendingLogs } from '../lib/lessonLog'
 import { upcomingBills } from '../lib/bills'
 import { usePayReminders } from './PayReminders'
 
@@ -20,17 +21,11 @@ const daysTo = (from: string, to: string) => Math.round((fromISO(to).getTime() -
 const ago = (n: number) => (n === 0 ? 'Bugün' : n === 1 ? 'Dün' : `${n} gün önce`)
 
 /** Ders kaydı bekleyenler: yapılmış ama konusu yazılmamış dersler (son 7 gün); konu doğrudan buradan yazılır */
-export function PendingBox({ openEvent }: { openEvent: OpenEvent }) {
+export function PendingBox({ openEvent, goBook }: { openEvent: OpenEvent; goBook?: () => void }) {
   const data = useData()
   const today = todayISO()
   const now = nowHM()
-  const list = useMemo(
-    () =>
-      data.events
-        .filter((e) => e.kind !== 'diger' && !isOff(e) && !e.topic && e.status !== 'done' && e.date >= addDays(today, -7) && (e.date < today || (e.date === today && e.end <= now)))
-        .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start)),
-    [data.events, today, now],
-  )
+  const list = useMemo(() => pendingLogs(data, today, now, 7), [data, today, now])
   const [text, setText] = useState<Record<string, string>>({})
   const save = (e: CalEvent, topic?: string) => {
     saveEvents([{ ...e, status: 'done', topic: topic?.trim() || e.topic }])
@@ -42,6 +37,7 @@ export function PendingBox({ openEvent }: { openEvent: OpenEvent }) {
       <div className="hcard-head">
         <h3><NotebookPen size={20} /> Ders Defteri</h3>
         {list.length > 0 && <span className="count-pill">{list.length} kayıt bekliyor</span>}
+        {goBook && <button className="link-head" onClick={goBook}>Tümü <ChevronRight size={15} /></button>}
       </div>
       {list.length === 0 ? (
         <div className="all-done"><span>✍️</span><p className="muted small">Son dersler yazıldı. Ders bitince konusunu buradan hızlıca yazabilirsin.</p></div>

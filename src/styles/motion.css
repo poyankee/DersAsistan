@@ -43,10 +43,6 @@
 .tabs-seg + *, .people > .page { animation: page-in .32s var(--ease); }
 
 /* Açılış ekranı (index.html içinde; uygulama hazır olunca kaybolur) */
-#splash { position: fixed; inset: 0; z-index: 999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: linear-gradient(135deg, hsl(var(--h, 252) 85% 60%), hsl(var(--h2, 292) 85% 60%)); transition: opacity .45s ease, transform .45s ease; }
-#splash.hide { opacity: 0; transform: scale(1.08); pointer-events: none; }
-#splash img { width: 96px; height: 96px; border-radius: 26px; box-shadow: 0 24px 50px -12px rgba(0,0,0,.4); animation: splash-logo .7s var(--spring, cubic-bezier(.3,1.5,.5,1)) both; }
-#splash b { color: #fff; font: 700 26px 'Outfit Variable', system-ui, sans-serif; animation: splash-text .6s .25s ease-out both; }
 
 /* Hareket azaltma tercihi olanlar için animasyonlar kapatılır */
 @media (prefers-reduced-motion: reduce) {

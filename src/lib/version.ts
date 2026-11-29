@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.18'
+export const APP_VERSION = '0.19'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -12,6 +12,17 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
 export const NATIVE_LEVEL = 1
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.19',
+    items: [
+      'Yeni açılış ekranı: çalışma masası çizimi, logo, ilerleme çubuğu; seçili temanın renklerinde (koyu temada koyu)',
+      'Ders Defteri artık soldaki menüde: bekleyen kayıtlar (yaz / gerek yok / bu sınıf için sorma), yazılan konular ve ödevler, öğrenci–sınıf süzgeci, arama',
+      'Öğrencilere sınıf: 1–12, Mezun, Üniversite / LGS hazırlık, KPSS, DGS, ALES, YDS ya da "Diğer"; Öğrenciler\'de sınıfa göre süzgeç',
+      'Kenar menüsü varsayılan olarak dar; alttaki düğmeyle genişletilir (tercih hatırlanır)',
+      'Takvimin sağ paneli tablette de görünür',
+      'Koyu tema yeniden renklendirildi: menü, manzara ve kartlar temanın tonunda uyumlu',
+    ],
+  },
   {
     version: '0.18',
     items: [

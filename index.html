@@ -3,16 +3,132 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#6d5bf0" />
+    <meta name="theme-color" content="#8b6a52" />
     <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'" />
     <meta name="referrer" content="no-referrer" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon.svg" />
     <title>Ders Asistanı</title>
+    <script>
+      // Açılış ekranı son seçilen temanın renkleriyle çizilir (uygulama her tema değişiminde kaydeder)
+      ;(function () {
+        var p = { h: 25, s: 32, l: 42, dark: false }
+        try {
+          var v = JSON.parse(localStorage.getItem('da-splash') || 'null')
+          if (v && typeof v.h === 'number') p = v
+        } catch (e) {}
+        if (p.dark === 'auto') p.dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches
+        var r = document.documentElement.style
+        var hs = function (s, l) { return 'hsl(' + p.h + ' ' + s + '% ' + l + '%)' }
+        r.setProperty('--sp-1', hs(Math.min(60, p.s + 6), p.dark ? 56 : p.l))
+        r.setProperty('--sp-2', p.dark ? hs(18, 18) : hs(Math.min(45, p.s + 8), 84))
+        r.setProperty('--sp-3', p.dark ? hs(14, 13) : hs(30, 92))
+        r.setProperty('--sp-bg', p.dark ? hs(16, 8) : hs(35, 96.5))
+        r.setProperty('--sp-text', p.dark ? hs(25, 93) : hs(30, 16))
+        r.setProperty('--sp-muted', p.dark ? hs(10, 62) : hs(12, 42))
+        r.setProperty('--sp-wood', p.dark ? hs(14, 15) : 'hsl(32 45% 86%)')
+        r.setProperty('--sp-wood2', p.dark ? hs(14, 11) : 'hsl(30 38% 78%)')
+        r.setProperty('--sp-book1', hs(Math.min(60, p.s + 6), p.dark ? 36 : p.l + 6))
+        r.setProperty('--sp-book2', p.dark ? hs(10, 26) : hs(25, 90))
+        r.setProperty('--sp-book3', p.dark ? hs(20, 22) : hs(30, 72))
+      })()
+    </script>
+    <style>
+      #splash { position: fixed; inset: 0; z-index: 999; overflow: hidden; background: var(--sp-bg, #f8f3ee); color: var(--sp-text, #2b2118); font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; transition: opacity .5s ease, transform .5s ease; }
+      #splash.hide { opacity: 0; transform: scale(1.04); pointer-events: none; }
+      #splash .sp-waves { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #splash .sp-desk { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: min(22.5vw, 40vh, 360px); }
+      #splash .sp-center { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; text-align: center; width: min(90vw, 460px); }
+      #splash .sp-logo { position: relative; width: 132px; height: 132px; display: grid; place-items: center; margin-bottom: 26px; }
+      #splash .sp-ring { position: absolute; inset: -38px; width: calc(100% + 76px); height: calc(100% + 76px); animation: sp-spin 6s linear infinite; }
+      #splash .sp-tile { width: 132px; height: 132px; border-radius: 34px; background: var(--sp-1); display: grid; place-items: center; box-shadow: 0 26px 50px -18px var(--sp-1), inset 0 1px 0 rgba(255,255,255,.25); animation: sp-pop .7s cubic-bezier(.3,1.5,.5,1) both; }
+      #splash h1 { margin: 0; font: 750 clamp(34px, 6vw, 46px) 'Outfit Variable', 'Inter Variable', system-ui, sans-serif; letter-spacing: -.01em; animation: sp-up .6s .15s ease-out both; }
+      #splash p { margin: 8px 0 0; color: var(--sp-muted); font-size: clamp(15px, 2.4vw, 19px); animation: sp-up .6s .25s ease-out both; }
+      #splash .sp-bar { width: min(70%, 300px); height: 12px; border-radius: 8px; margin-top: 36px; background: var(--sp-3); overflow: hidden; }
+      #splash .sp-bar i { display: block; height: 100%; width: 30%; border-radius: 8px; background: var(--sp-1); animation: sp-load 1.6s ease-in-out infinite alternate; }
+      #splash small { display: block; margin-top: 12px; color: var(--sp-muted); font-size: 14px; }
+      #splash .c1 { fill: var(--sp-1); } #splash .c2 { fill: var(--sp-2); } #splash .c3 { fill: var(--sp-3); }
+      #splash .wood { fill: var(--sp-wood); } #splash .wood2 { fill: var(--sp-wood2); }
+      #splash .b1 { fill: var(--sp-book1); } #splash .b2 { fill: var(--sp-book2); } #splash .b3 { fill: var(--sp-book3); }
+      #splash .ink { fill: none; stroke: var(--sp-text); stroke-width: 2.5; stroke-linecap: round; }
+      #splash .leaf { fill: #7fa65a; } #splash .leaf2 { fill: #5f8a43; }
+      @keyframes sp-spin { to { transform: rotate(360deg); } }
+      @keyframes sp-pop { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: none; } }
+      @keyframes sp-up { from { opacity: 0; transform: translateY(10px); } }
+      @keyframes sp-load { from { width: 18%; } to { width: 78%; } }
+      @media (max-height: 560px) { #splash .sp-desk { display: none; } #splash .sp-center { top: 50%; } }
+      @media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }
+    </style>
   </head>
   <body>
-    <div id="splash"><img src="./icon.svg" alt="" /><b>Ders Asistanı</b></div>
+    <div id="splash" role="status" aria-label="Ders Asistanı açılıyor">
+      <svg class="sp-waves" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path class="c2" opacity=".55" d="M0 0H560C470 70 380 120 250 170C150 210 70 300 0 360Z" />
+        <path class="c2" opacity=".35" d="M0 0H760C640 110 520 160 360 230C220 290 110 380 0 470Z" />
+        <path class="c2" opacity=".45" d="M1600 1000V420C1500 480 1420 560 1330 650C1230 750 1120 820 980 880C900 915 860 960 840 1000Z" />
+        <path class="c2" opacity=".3" d="M1600 1000V300C1470 380 1390 470 1280 590C1150 730 1010 820 820 900C760 925 720 960 700 1000Z" />
+      </svg>
+      <svg class="sp-desk" viewBox="0 0 1600 360" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+        <rect class="wood" x="0" y="250" width="1600" height="110" />
+        <rect class="wood2" x="0" y="250" width="1600" height="6" opacity=".6" />
+        <!-- bitki -->
+        <rect class="b2" x="40" y="150" width="90" height="100" rx="10" />
+        <g>
+          <ellipse class="leaf" cx="60" cy="120" rx="16" ry="30" transform="rotate(-35 60 120)" />
+          <ellipse class="leaf2" cx="100" cy="100" rx="15" ry="32" transform="rotate(20 100 100)" />
+          <ellipse class="leaf" cx="130" cy="130" rx="14" ry="28" transform="rotate(55 130 130)" />
+          <ellipse class="leaf2" cx="40" cy="170" rx="13" ry="26" transform="rotate(-70 40 170)" />
+          <ellipse class="leaf" cx="80" cy="60" rx="13" ry="26" transform="rotate(-10 80 60)" />
+          <ellipse class="leaf2" cx="25" cy="230" rx="12" ry="24" transform="rotate(-20 25 230)" />
+          <ellipse class="leaf" cx="150" cy="200" rx="12" ry="22" transform="rotate(70 150 200)" />
+          <ellipse class="leaf2" cx="20" cy="300" rx="12" ry="24" transform="rotate(10 20 300)" />
+        </g>
+        <!-- kitaplar -->
+        <rect class="b3" x="110" y="222" width="250" height="30" rx="5" />
+        <rect class="b2" x="122" y="192" width="230" height="30" rx="5" />
+        <rect class="b1" x="132" y="164" width="210" height="28" rx="5" />
+        <rect x="132" y="170" width="210" height="4" fill="#fff" opacity=".25" />
+        <!-- kupa (π) -->
+        <rect x="390" y="180" width="80" height="72" rx="12" fill="#fbf8f2" />
+        <path d="M470 196q26 0 26 22t-26 22" fill="none" stroke="#fbf8f2" stroke-width="9" />
+        <text x="430" y="232" text-anchor="middle" font-size="40" font-family="Georgia, serif" class="c1">π</text>
+        <!-- tablet ve grafik -->
+        <path class="wood2" d="M1240 252l40-120h18l-30 120z" opacity=".8" />
+        <rect x="1150" y="110" width="250" height="150" rx="16" transform="rotate(-6 1275 185)" fill="#3a3330" />
+        <rect x="1162" y="121" width="226" height="128" rx="10" transform="rotate(-6 1275 185)" fill="#fbf8f2" />
+        <g transform="rotate(-6 1275 185)">
+          <path class="ink" d="M1190 230H1360M1196 236V136" stroke-width="1.6" opacity=".7" />
+          <path class="ink" d="M1205 228C1245 228 1255 150 1280 150S1310 226 1350 226" />
+          <text x="1300" y="146" font-size="18" font-style="italic" font-family="Georgia, serif" fill="currentColor">f(x) = x²</text>
+        </g>
+        <rect x="1110" y="262" width="150" height="7" rx="3.5" fill="#f2ede6" transform="rotate(4 1185 265)" />
+        <!-- kalemlik -->
+        <rect class="c2" x="1440" y="170" width="70" height="82" rx="10" />
+        <rect x="1452" y="110" width="7" height="64" rx="3" fill="#6b625b" transform="rotate(-8 1455 140)" />
+        <rect x="1466" y="100" width="7" height="72" rx="3" fill="#d9b48a" />
+        <rect x="1480" y="108" width="7" height="66" rx="3" fill="#a07a58" transform="rotate(8 1483 140)" />
+        <rect x="1494" y="118" width="7" height="56" rx="3" fill="#c9a27c" transform="rotate(14 1497 145)" />
+      </svg>
+      <div class="sp-center">
+        <div class="sp-logo">
+          <svg class="sp-ring" viewBox="0 0 200 200" aria-hidden="true"><path d="M100 6A94 94 0 0 1 194 100" fill="none" class="c1" style="fill:none;stroke:var(--sp-1);stroke-width:2;opacity:.45;stroke-linecap:round" /><path d="M100 194A94 94 0 0 1 6 100" style="fill:none;stroke:var(--sp-2);stroke-width:2;opacity:.8;stroke-linecap:round" /></svg>
+          <div class="sp-tile">
+            <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true">
+              <rect x="8" y="14" width="60" height="54" rx="10" fill="#fff" />
+              <rect x="8" y="14" width="60" height="14" rx="7" fill="#fff" opacity=".85" />
+              <rect x="22" y="6" width="6" height="16" rx="3" fill="#fff" />
+              <rect x="48" y="6" width="6" height="16" rx="3" fill="#fff" />
+              <path d="M24 45l9 9 19-20" fill="none" stroke="var(--sp-1)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+        <h1>Ders Asistanı</h1>
+        <p>Öğretmen Ajandası ve Ders Yönetimi</p>
+        <div class="sp-bar"><i></i></div>
+        <small>Hazırlanıyor…</small>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

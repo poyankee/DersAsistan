@@ -44,6 +44,8 @@ export interface Group {
   code: string
   name?: string
   color: string
+  /** Ders Defteri bu sınıf için konu yazılmasını istemesin */
+  noLog?: boolean
 }
 
 /** Eski sürüm ödeme düzeni (sadece geçiş için) */
@@ -70,6 +72,10 @@ export interface Student {
   fee: number
   /** Ders başı masraf (yol, materyal) — maliyet raporu için */
   lessonCost?: number
+  /** Sınıfı / hazırlandığı sınav (ör. "8", "12", "KPSS", "Üniversite hazırlık" ya da serbest metin) */
+  grade?: string
+  /** Ders Defteri bu öğrenci için konu yazılmasını istemesin */
+  noLog?: boolean
   /** Öğrenciye özel serbest alanlar (ör. Okul, Hedef, Adres) */
   custom?: { id: string; label: string; value: string }[]
   /** Ne zaman öder: her ders / ay sonu / peşin */

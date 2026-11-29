@@ -18,15 +18,17 @@ import { HomeCardsEditor, homeOrder, type HomeCard } from './HomeCards'
 import Modal from './Modal'
 import Landscape from './Landscape'
 import FreeSlotsModal from './FreeSlotsModal'
-import { AlertsBox, ExamsBox, FreeBox, PendingBox, WeekBox, quoteOfDay } from './HomeBoxes'
+import { AlertsBox, CountdownBox, FreeBox, PendingBox, WeekBox, quoteOfDay } from './HomeBoxes'
 import { happened } from '../lib/status'
 import { pendingLogs } from '../lib/lessonLog'
 import { useScene } from '../lib/useScene'
 
-function greeting(min: number) {
-  if (min < 12 * 60) return { text: 'Günaydın', Icon: Sunrise }
-  if (min < 18 * 60) return { text: 'İyi günler', Icon: Sun }
-  return { text: 'İyi akşamlar', Icon: Moon }
+/** Saate göre selamlama: 05–12 günaydın, 12–18 iyi günler, 18–22 iyi akşamlar, 22–05 iyi geceler */
+export function greeting(min: number) {
+  if (min >= 5 * 60 && min < 12 * 60) return { text: 'Günaydın', Icon: Sunrise }
+  if (min >= 12 * 60 && min < 18 * 60) return { text: 'İyi günler', Icon: Sun }
+  if (min >= 18 * 60 && min < 22 * 60) return { text: 'İyi akşamlar', Icon: Moon }
+  return { text: 'İyi geceler', Icon: Moon }
 }
 
 function relative(mins: number) {
@@ -198,7 +200,7 @@ export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, o
     pending: <PendingBox openEvent={openEvent} goBook={goBook} />,
     alerts: <AlertsBox onReminders={onReminders} goBills={goBills} goTasks={goTasks} />,
     free: <FreeBox day={day} onNew={(d, a, b) => onNewEvent(d, a, b)} onFind={() => setFindFree(true)} />,
-    exams: <ExamsBox onOpenExam={onOpenExam} onAddExam={onAddExam} />,
+    exams: <CountdownBox onOpenExam={onOpenExam} onAddExam={onAddExam} openTask={openTask} openEvent={openEvent} />,
     month: <MiniMonth day={day} onPick={setDay} onOpen={goCalendar} />,
     memos: <MemosBox onOpen={setMemoOpen} />,
     upcoming: <UpcomingBox openEvent={openEvent} goBills={goBills} openTask={openTask} />,

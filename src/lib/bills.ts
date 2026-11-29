@@ -135,7 +135,7 @@ export interface CashFlow {
 
 /** Aylık giren / çıkan: özel ders tahsilatı + Gelirlerim − Ödemelerim */
 export function cashFlow(d: AppData, month: string, today = todayISO()): CashFlow {
-  const rate = d.settings.kurumHourlyRate ?? 0
+  const rate = 0 as number
   let ozel = 0
   for (const p of d.payments) if (p.date.slice(0, 7) === month) ozel += p.amount
   const kindById = new Map(d.bills.map((b) => [b.id, b]))

@@ -5,6 +5,9 @@
     <string name="package_name">com.dersasistani.app</string>
     <string name="custom_url_scheme">com.dersasistani.app</string>
     <string name="widget_description">Bugünkü dersler ve sıradaki ders</string>
+    <string name="widget_next_description">Şu anki ya da sıradaki ders, büyük yazıyla</string>
+    <string name="widget_remind_description">Unutma: yazılmamış ders kayıtları, beklenen ödemeler, geciken görevler</string>
+    <string name="widget_countdown_description">En yakın proje, sınav ya da etkinliğe kalan gün</string>
     <string name="sc_new_lesson">Yeni ders</string>
     <string name="sc_new_lesson_long">Yeni ders ekle</string>
     <string name="sc_payment">Ödeme al</string>

@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.19'
+export const APP_VERSION = '0.20'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -9,9 +9,22 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
  * UpdaterPlugin.NATIVE_LEVEL ile aynı tutulur; yalnızca android/ klasöründe değişiklik olunca artırılır.
  * Telefondaki düzey daha düşükse güncelleme APK ile yapılır.
  */
-export const NATIVE_LEVEL = 1
+export const NATIVE_LEVEL = 2
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.20',
+    items: [
+      'Ana sayfada Geri Sayım: projeler (ileri tarihli görevler), sınavlar ve tek seferlik etkinliklere kaç gün kaldığı; görev ve etkinlik formunda "geri sayımda göster"',
+      'Yeni widget\'lar: Sıradaki ders (temanın renginde, büyük yazı), Unutma (yazılmamış ders, beklenen ödeme, geciken görev, yaklaşan teslim), Geri sayım',
+      'Bugün widget\'ı temanın rengini alır, renkleri sadeleşti',
+      'Android\'in üst ve alt çubukları uygulamanın rengine boyanır',
+      'Takvim: sağ panel gizlenip açılabilir (odak modu); alttaki "Yeni Etkinlik" düğmesi kaldırıldı',
+      'Gece saatlerinde "İyi geceler" (22:00–05:00)',
+      'Puantaj ve kurum ücret tahmini kaldırıldı; kurum ödemesini Gelirlerim\'e kendiniz eklersiniz',
+      'Bu sürüm bir kez APK güncellemesi ister (uygulama içinden; verileriniz korunur)',
+    ],
+  },
   {
     version: '0.19',
     items: [

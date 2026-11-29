@@ -99,13 +99,9 @@ export default function SettingsPage() {
           )}
         </section>
         <section className="panel">
-          <h3>Ücret ve çalışma saatleri</h3>
+          <h3>Çalışma saatleri</h3>
           <p className="muted small">Çalışma saatleri "Boş saat bul" önerilerinde ve ana sayfadaki Boş Saatler kartında kullanılır; takvim her zaman 24 saati gösterir.</p>
           <div className="row wrap">
-            <label className="field">
-              <span>Kurum ek ders saat ücreti ({data.settings.currency})</span>
-              <input type="number" min={0} value={data.settings.kurumHourlyRate ?? ''} onChange={(e) => setSetting('kurumHourlyRate', e.target.value === '' ? undefined : Number(e.target.value))} />
-            </label>
             <label className="field">
               <span>Çalışma başlangıcı (saat)</span>
               <input type="number" min={0} max={23} value={data.settings.dayStart} onChange={(e) => setSetting('dayStart', Math.min(23, Math.max(0, Number(e.target.value))))} />

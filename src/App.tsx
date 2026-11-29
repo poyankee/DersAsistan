@@ -24,7 +24,7 @@ import LockScreen from './components/LockScreen'
 import Intro from './components/Intro'
 import { showToast } from './lib/toast'
 import { fromMinutes, nowHM, toMinutes, todayISO } from './lib/date'
-import { onAppAction, setBackHandler } from './lib/native'
+import { onAppAction, setBackHandler, setSystemBars } from './lib/native'
 import { syncSoon } from './lib/syncManager'
 import SyncBadge from './components/SyncBadge'
 import { syncNotifications } from './lib/notify'
@@ -120,6 +120,16 @@ export default function App() {
     if (scene) root.setAttribute('data-scene', scene.id)
     else root.removeAttribute('data-scene')
     applyAccent(scene ?? data.settings.accent)
+    // Android durum / gezinme çubukları sayfanın zemin rengini alır
+    requestAnimationFrame(() => {
+      const bg = getComputedStyle(document.body).backgroundColor
+      const m = bg.match(/\d+(\.\d+)?/g)
+      if (m && m.length >= 3) {
+        const [r, g, b] = m.slice(0, 3).map(Number)
+        const hex = '#' + [r, g, b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')
+        setSystemBars(hex, 0.299 * r + 0.587 * g + 0.114 * b > 150)
+      }
+    })
     // Açılış ekranı bir sonraki açılışta bu temanın renkleriyle çizilsin
     const a = scene ?? accentOf(data.settings.accent)
     try {
@@ -221,6 +231,7 @@ export default function App() {
         } else if (a.type === 'today') go('bugun')
         else if (a.type === 'task') setTask(newTask())
         else if (a.type === 'tasks') go('gorevler')
+        else if (a.type === 'book') go('defter')
         else if (a.type === 'bills') goBills('gider')
         else if (a.type === 'student' && a.id) openStudent(a.id)
         else if ((a.type === 'wrap' || a.type === 'event') && a.id) {

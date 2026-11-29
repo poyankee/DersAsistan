@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BarChart3, BookOpen, CalendarPlus, CheckSquare, Circle, CircleCheck, FileText, GraduationCap, ListTodo, UserRound, Zap } from 'lucide-react'
+import { PanelRightClose, BarChart3, BookOpen, CalendarPlus, CheckSquare, Circle, CircleCheck, FileText, GraduationCap, ListTodo, UserRound, Zap } from 'lucide-react'
 import type { OpenEvent } from '../App'
 import type { CalEvent, Memo } from '../lib/types'
 import { eventColor, subSuffix, useData } from '../lib/store'
@@ -17,8 +17,9 @@ const nameOf = (d: ReturnType<typeof useData>, e: CalEvent) =>
   : e.title
 
 /** Takvimin sağ paneli: tarih kartı, bugünkü dersler, haftalık özet ve yoğunluk, hızlı işlemler */
-export default function CalendarSide({ cursor, openEvent, onNew, onNewTask, onAddExam, onPickDay, goTasks }: {
+export default function CalendarSide({ cursor, openEvent, onNew, onNewTask, onAddExam, onPickDay, goTasks, onClose }: {
   cursor: string
+  onClose?: () => void
   openEvent: OpenEvent
   onNew: () => void
   onNewTask?: () => void
@@ -43,6 +44,7 @@ export default function CalendarSide({ cursor, openEvent, onNew, onNewTask, onAd
     <aside className="cal-side">
       <div className="cs-date">
         {scene && <span className="cs-scene"><Landscape scene={scene} variant="hero" /></span>}
+        {onClose && <button className="cs-close" onClick={onClose} aria-label="Sağ paneli gizle" title="Gizle (odak)"><PanelRightClose size={17} /></button>}
         <small>{TR_DAYS[weekdayIndex(today)]}</small>
         <b>{d.getDate()} {TR_MONTHS[d.getMonth()]} {d.getFullYear()}</b>
         <em>“{quoteOfDay(today)}”</em>

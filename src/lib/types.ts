@@ -5,6 +5,8 @@ export type LessonStatus = 'planned' | 'done' | 'cancelled' | 'postponed'
 export interface CalEvent {
   id: string
   kind: EventKind
+  /** Ana sayfadaki geri sayımda gösterilsin mi (boşsa: tekrarlanmayan kişisel etkinlikler) */
+  countdown?: boolean
   /** YYYY-MM-DD (yerel tarih) */
   date: string
   /** HH:MM */
@@ -207,6 +209,8 @@ export interface Task {
   steps?: TaskStep[]
   /** Ekli dosya ve resimler (içerikleri cihazda ayrı saklanır) */
   files?: Attachment[]
+  /** Ana sayfadaki geri sayımda gösterilsin mi (boşsa otomatik) */
+  countdown?: boolean
   createdAt: number
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarDays, CalendarSearch, Printer, ChevronLeft, ChevronRight, MoreHorizontal, Plus, Upload, ZoomIn, ZoomOut } from 'lucide-react'
+import { CalendarDays, CalendarSearch, Printer, ChevronLeft, ChevronRight, MoreHorizontal, PanelRightClose, PanelRightOpen, Upload, ZoomIn, ZoomOut } from 'lucide-react'
 import FreeSlotsModal from './FreeSlotsModal'
 import type { OpenEvent } from '../App'
 import type { AppData, Task } from '../lib/types'
@@ -83,6 +83,12 @@ export default function CalendarPage({ openEvent, onAddExam, onOpenTask, initial
     setLayersRaw(l)
     store('cal-layers', JSON.stringify(l))
   }
+  // Sağ panel: varsayılan açık; odaklanmak için gizlenebilir (tercih bu cihazda saklanır)
+  const [sideOpen, setSideOpen] = useState(() => stored<string>('cal-side', '1') !== '0')
+  const toggleSide = (v: boolean) => {
+    setSideOpen(v)
+    store('cal-side', v ? '1' : '0')
+  }
   const [monthSel, setMonthSel] = useState<string | null>(null)
   // Ay görünümünde seçili gün: seçim yoksa (ya da başka aydaysa) bugün / ayın ilk günü
   const monthDay = monthSel && monthSel.slice(0, 7) === cursor.slice(0, 7) ? monthSel : todayISO().slice(0, 7) === cursor.slice(0, 7) ? todayISO() : startOfMonth(cursor)
@@ -145,11 +151,16 @@ export default function CalendarPage({ openEvent, onAddExam, onOpenTask, initial
             <button key={v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{VIEW_LABEL[v]}</button>
           ))}
         </div>
+        {view !== 'month' && !mobile && (
+          <button className={'icon-btn side-btn' + (sideOpen ? ' on' : '')} onClick={() => toggleSide(!sideOpen)} aria-label={sideOpen ? 'Sağ paneli gizle' : 'Sağ paneli göster'} title={sideOpen ? 'Sağ paneli gizle (odak)' : 'Sağ paneli göster'}>
+            {sideOpen ? <PanelRightClose size={19} /> : <PanelRightOpen size={19} />}
+          </button>
+        )}
         <button className="icon-btn" onClick={() => setImportOpen(true)} aria-label="Ders programı yükle" title="Ders programı yükle"><Upload size={19} /></button>
         <button className={'icon-btn' + (hidden ? ' has-dot' : '')} onClick={() => setMenuOpen(true)} aria-label="Diğer seçenekler" title="Diğer seçenekler"><MoreHorizontal size={20} /></button>
       </div>
 
-      <div className={'cal-body' + (view !== 'month' && !mobile ? ' with-side' : '')}>
+      <div className={'cal-body' + (view !== 'month' && !mobile && sideOpen ? ' with-side' : '')}>
       <div className="cal-main">
       {view !== 'month' && (
         <TimeGrid
@@ -188,10 +199,10 @@ export default function CalendarPage({ openEvent, onAddExam, onOpenTask, initial
         </div>
       )}
 
-      {view !== 'month' && !mobile && <button className="new-ev-fab" onClick={() => newAt(days.includes(today) ? today : days[0], fromMinutes(Math.min(22 * 60, Math.ceil(toMinutes(nowHM()) / 30) * 30)))}><Plus size={18} /> Yeni Etkinlik</button>}
       </div>
-      {view !== 'month' && !mobile && (
+      {view !== 'month' && !mobile && sideOpen && (
         <CalendarSide
+          onClose={() => toggleSide(false)}
           cursor={cursor}
           openEvent={openEvent}
           onNew={() => newAt(today, fromMinutes(Math.min(22 * 60, Math.ceil(toMinutes(nowHM()) / 30) * 30)))}

@@ -1,6 +1,12 @@
 package com.dersasistani.app;
 
 import android.content.Context;
+import android.graphics.Color;
+import android.view.Window;
+import android.view.WindowManager;
+
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
@@ -17,11 +23,35 @@ public class WidgetBridge extends Plugin {
     @PluginMethod
     public void refresh(PluginCall call) {
         try {
-            TodayWidget.refreshAll(getContext());
+            Widgets.refreshAll(getContext());
             call.resolve();
         } catch (Exception e) {
             call.reject("Widget yenilenemedi", e);
         }
+    }
+
+    /** Android'in durum ve gezinme çubuklarını uygulamanın zemin rengine boyar */
+    @PluginMethod
+    public void setSystemBars(PluginCall call) {
+        String color = call.getString("color", "#FFFFFF");
+        boolean light = Boolean.TRUE.equals(call.getBoolean("light", true));
+        getActivity().runOnUiThread(() -> {
+            try {
+                Window w = getActivity().getWindow();
+                int c = Color.parseColor(color);
+                w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+                w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                w.setStatusBarColor(c);
+                w.setNavigationBarColor(c);
+                WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(w, w.getDecorView());
+                ic.setAppearanceLightStatusBars(light);
+                ic.setAppearanceLightNavigationBars(light);
+                getContext().getSharedPreferences(Widgets.PREFS, Context.MODE_PRIVATE).edit().putString("bars", color + (light ? ";1" : ";0")).apply();
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Çubuk rengi ayarlanamadı", e);
+            }
+        });
     }
 
     /** Sayfanın yazdırma görünümünü Android yazdırma hizmetine verir ("PDF olarak kaydet" dahil) */

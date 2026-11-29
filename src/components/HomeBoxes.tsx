@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
-import { AlarmClock, BarChart3, BellRing, CalendarClock, Check, ChevronRight, Clock4, GraduationCap, NotebookPen, Plus, Receipt, Search, Wallet } from 'lucide-react'
+import { AlarmClock, Flag, Hourglass, BarChart3, BellRing, CalendarClock, Check, ChevronRight, Clock4, GraduationCap, NotebookPen, Plus, Receipt, Search, Wallet } from 'lucide-react'
 import type { OpenEvent } from '../App'
-import type { CalEvent, Exam } from '../lib/types'
+import type { CalEvent, Exam, Task } from '../lib/types'
 import { saveEvents, savedToast, subSuffix, useData, eventColor } from '../lib/store'
 import { TR_DAYS_SHORT, addDays, formatDMY, fromISO, fromMinutes, nowHM, startOfWeek, toMinutes, todayISO } from '../lib/date'
 import { isOff } from '../lib/status'
 import { findFreeGaps } from '../lib/freeSlots'
 import { pendingLogs } from '../lib/lessonLog'
+import { countdownItems, type CountItem } from '../lib/countdown'
 import { upcomingBills } from '../lib/bills'
 import { usePayReminders } from './PayReminders'
 
@@ -105,32 +106,55 @@ export function FreeBox({ day, onNew, onFind }: { day: string; onNew: (date: str
   )
 }
 
-/** Yaklaşan sınavlar ve kalan gün */
-export function ExamsBox({ onOpenExam, onAddExam }: { onOpenExam: (x: Exam) => void; onAddExam: () => void }) {
+/** Geri sayım: sınavlar, projeler (tarihli görevler) ve tek seferlik etkinlikler; en yakını büyük */
+export function CountdownBox({ onOpenExam, onAddExam, openTask, openEvent }: { onOpenExam: (x: Exam) => void; onAddExam: () => void; openTask: (t: Task) => void; openEvent: OpenEvent }) {
   const data = useData()
   const today = todayISO()
-  const list = data.exams.filter((x) => x.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4)
+  const list = useMemo(() => countdownItems(data, today), [data, today])
+  const open = (it: CountItem) => (it.kind === 'exam' ? onOpenExam(it.ref as Exam) : it.kind === 'task' ? openTask(it.ref as Task) : openEvent(it.ref as CalEvent))
+  const icon = (k: CountItem['kind']) => (k === 'exam' ? <GraduationCap size={15} /> : k === 'task' ? <Flag size={15} /> : <CalendarClock size={15} />)
+  const [first, ...rest] = list
+  const R = 30
+  const C = 2 * Math.PI * R
   return (
-    <section className="hcard">
+    <section className="hcard countdown-card">
       <div className="hcard-head">
-        <h3><GraduationCap size={20} /> Sınavlar</h3>
-        <button className="icon-btn" onClick={onAddExam} aria-label="Sınav ekle"><Plus size={20} /></button>
+        <h3><Hourglass size={20} /> Geri Sayım</h3>
+        <button className="icon-btn" onClick={onAddExam} aria-label="Sınav ekle" title="Sınav ekle"><Plus size={20} /></button>
       </div>
-      {list.length === 0 ? <p className="muted small">Yaklaşan sınav yok. Sınıf ya da öğrenci sınavlarını ekleyince geri sayım burada görünür.</p> : (
-        <ul className="exam-count">
-          {list.map((x) => {
-            const n = daysTo(today, x.date)
-            const who = x.groupCode ? data.groups[x.groupCode]?.name ?? x.groupCode : x.studentId ? data.students.find((s) => s.id === x.studentId)?.name : undefined
-            return (
-              <li key={x.id}>
-                <button onClick={() => onOpenExam(x)}>
-                  <span className={'ec-days' + (n <= 3 ? ' soon' : '')}><b>{n === 0 ? 'Bugün' : n}</b>{n > 0 && <small>gün</small>}</span>
-                  <span className="grow"><b>{x.title}</b><small className="muted">{formatDMY(x.date)}{who && !x.title.includes(who) ? ` · ${who}` : ''}</small></span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+      {!first ? (
+        <p className="muted small">Yaklaşan proje, sınav ya da etkinlik yok. Tarihli bir görev (ör. proje teslimi) ya da tek seferlik bir etkinlik eklediğinizde kalan süre burada görünür.</p>
+      ) : (
+        <>
+          <button className={'cd-hero' + (first.days <= 3 ? ' soon' : '')} onClick={() => open(first)}>
+            <span className="cd-ring">
+              <svg viewBox="0 0 72 72" aria-hidden="true">
+                <circle cx="36" cy="36" r={R} className="cd-track" />
+                <circle cx="36" cy="36" r={R} className="cd-fill" strokeDasharray={C} strokeDashoffset={C * (1 - first.progress)} />
+              </svg>
+              <b>{first.days === 0 ? 'Bugün' : first.days}</b>
+              {first.days > 0 && <small>gün</small>}
+            </span>
+            <span className="cd-info">
+              <small className="cd-kind">{icon(first.kind)} {first.kind === 'exam' ? 'Sınav' : first.kind === 'task' ? 'Teslim / görev' : 'Etkinlik'}</small>
+              <b>{first.title}</b>
+              <small className="muted">{formatDMY(first.date)} {TR_DAYS_SHORT[(fromISO(first.date).getDay() + 6) % 7]}{first.time ? ` · ${first.time}` : ''}</small>
+            </span>
+          </button>
+          {rest.length > 0 && (
+            <ul className="cd-list">
+              {rest.slice(0, 3).map((it) => (
+                <li key={it.key}>
+                  <button onClick={() => open(it)}>
+                    <span className="cd-ico">{icon(it.kind)}</span>
+                    <span className="grow">{it.title}</span>
+                    <span className={'cd-pill' + (it.days <= 3 ? ' soon' : '')}>{it.days === 0 ? 'Bugün' : `${it.days} gün`}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   )

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="w_bg">#F5FFFFFF</color>
-    <color name="w_card">#FFF3F1FF</color>
-    <color name="w_text">#FF16142B</color>
-    <color name="w_muted">#FF6B6A86</color>
-    <color name="w_accent">#FF6542F0</color>
-    <color name="w_line">#FFE9E7F5</color>
+    <!-- Nötr, sıcak tonlar: her temanın ana rengiyle uyumlu -->
+    <color name="w_bg">#F7FFFDFA</color>
+    <color name="w_card">#FFF5F1EC</color>
+    <color name="w_text">#FF221D19</color>
+    <color name="w_muted">#FF7A726B</color>
+    <color name="w_accent">#FF8B6A52</color>
+    <color name="w_line">#FFEDE7E1</color>
 </resources>

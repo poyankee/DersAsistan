@@ -18,7 +18,7 @@ interface MonthRow {
 export default function IncomePanel() {
   const data = useData()
   const cur = data.settings.currency
-  const rate = data.settings.kurumHourlyRate ?? 0
+  const rate = 0 as number
   const [hover, setHover] = useState<number | null>(null)
   const [showTable, setShowTable] = useState(false)
   const m = (n: number) => money(Math.round(n), cur)

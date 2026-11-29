@@ -4,7 +4,7 @@ import { setData, useData } from '../lib/store'
 
 export type HomeCard = 'lessons' | 'next' | 'pending' | 'tasks' | 'week' | 'alerts' | 'quick' | 'free' | 'exams' | 'month' | 'memos' | 'upcoming'
 
-export const HOME_DEFAULT: HomeCard[] = ['lessons', 'next', 'pending', 'tasks', 'week', 'alerts', 'quick', 'free', 'exams', 'month', 'memos', 'upcoming']
+export const HOME_DEFAULT: HomeCard[] = ['lessons', 'next', 'exams', 'pending', 'tasks', 'week', 'alerts', 'quick', 'free', 'month', 'memos', 'upcoming']
 
 export const HOME_LABEL: Record<HomeCard, string> = {
   lessons: 'Bugünün Dersleri',
@@ -12,7 +12,7 @@ export const HOME_LABEL: Record<HomeCard, string> = {
   pending: 'Ders Defteri (kayıt bekleyenler)',
   alerts: 'Hatırlatmalar',
   free: 'Boş Saatler',
-  exams: 'Sınavlar',
+  exams: 'Geri Sayım (proje, sınav, etkinlik)',
   quick: 'Hızlı İşlemler',
   tasks: 'Görevlerim',
   week: 'Bu Hafta',

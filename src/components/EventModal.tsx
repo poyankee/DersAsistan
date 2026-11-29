@@ -6,6 +6,7 @@ import { TR_DAYS, TR_DAYS_SHORT, addDays, formatDMY, fromMinutes, toMinutes, tod
 import { PALETTE, uid } from '../lib/util'
 import { applyShiftToSeries, conflictsOf, futureSeriesEvents } from '../lib/eventOps'
 import { isFullHoliday } from '../lib/holidays'
+import { eventCounts } from '../lib/countdown'
 import { showToast } from '../lib/toast'
 import Modal from './Modal'
 import TimePicker from './TimePicker'
@@ -280,6 +281,10 @@ export default function EventModal({ initial, onClose }: { initial: CalEvent | P
             </>
           )}
         </div>
+      )}
+
+      {ev.date >= todayISO() && !(isNew && repeat) && (
+        <label className="check"><input type="checkbox" checked={eventCounts(ev, todayISO())} onChange={(e) => set('countdown', e.target.checked)} /> Ana sayfada geri sayımda göster</label>
       )}
 
       {conflicts.length > 0 && (

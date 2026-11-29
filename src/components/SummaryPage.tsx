@@ -6,17 +6,16 @@ import { eventTitle, useData } from '../lib/store'
 import FinanceKpis from './FinanceKpis'
 import { payNoteText, studentFinance } from '../lib/finance'
 import IncomePanel from './IncomePanel'
-import PuantajPanel from './PuantajPanel'
 import { CashReport, CostReport, StudentReport } from './Reports'
 import { addMonths, formatDMY, monthLabel, startOfMonth, todayISO } from '../lib/date'
 import { money } from '../lib/util'
 
-type STab = 'ogrenci' | 'ozet' | 'gelirgider' | 'maliyet' | 'gelir' | 'puantaj'
+type STab = 'ogrenci' | 'ozet' | 'gelirgider' | 'maliyet' | 'gelir'
 
 /** Raporlar: yalnızca tablolar ve özetler (para işlemleri Ödemeler sayfasında) */
 export default function SummaryPage() {
   const [tab, setTab] = useState<STab>('ogrenci')
-  const T: [STab, string][] = [['ogrenci', 'Ders sayıları'], ['ozet', 'Aylık özet'], ['gelirgider', 'Gelir – gider'], ['maliyet', 'Maliyet'], ['gelir', 'Ders geliri'], ['puantaj', 'Puantaj']]
+  const T: [STab, string][] = [['ogrenci', 'Ders sayıları'], ['ozet', 'Aylık özet'], ['gelirgider', 'Gelir – gider'], ['maliyet', 'Maliyet'], ['gelir', 'Ders geliri']]
   return (
     <div className="page">
       <div className="page-head art-head"><PageArt /><h2>Raporlar</h2></div>
@@ -28,7 +27,6 @@ export default function SummaryPage() {
       {tab === 'gelirgider' && <CashReport />}
       {tab === 'maliyet' && <CostReport />}
       {tab === 'gelir' && <IncomePanel />}
-      {tab === 'puantaj' && <PuantajPanel />}
     </div>
   )
 }
@@ -69,7 +67,6 @@ function MonthlySummary() {
     return { kurumTotal, kurumDone, kurumCancelled, byGroup, ozelDone: ozelDone.length, ozelPlanned: ozelPlanned.length, earned, expected, received, byStudent }
   }, [data, ym])
 
-  const rate = data.settings.kurumHourlyRate
 
   return (
     <div>
@@ -87,9 +84,7 @@ function MonthlySummary() {
         <div className="kpi"><span>Toplam ders saati</span><b>{s.kurumTotal}</b></div>
         <div className="kpi"><span>Girilen (geçmiş)</span><b>{s.kurumDone}</b></div>
         <div className="kpi"><span>İptal / ertelenen</span><b>{s.kurumCancelled}</b></div>
-        {rate ? <div className="kpi"><span>Tahmini ek ders ücreti</span><b>{money(s.kurumTotal * rate, cur)}</b></div> : null}
       </div>
-      {!rate && <p className="muted small">İpucu: Ayarlar'dan saat ücretinizi girerseniz aylık ek ders ücretiniz de hesaplanır.</p>}
       {s.byGroup.size > 0 && (
         <div className="table-wrap">
           <table className="table">

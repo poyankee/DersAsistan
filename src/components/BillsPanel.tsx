@@ -162,7 +162,6 @@ export function FlowCard({ month }: { month: string }) {
         <span>Kalan</span>
         <b className={f.net < 0 ? 'warn-text' : 'ok'}>{f.net < 0 ? '−' : ''}{m(Math.abs(f.net))}</b>
       </div>
-      {f.kurumEstimate > 0 && <p className="muted small" style={{ margin: '4px 0 0' }}>Kurum ödemesi henüz işaretlenmedi; puantaja göre beklenen: {m(f.kurumEstimate)} ({f.kurumHours} saat).</p>}
     </section>
   )
 }
@@ -313,9 +312,6 @@ function BillForm({ initial, onClose }: { initial: Bill; onClose: () => void }) 
         )}
       </div>
       {freq !== 'tek' && b.until && <p className="muted small" style={{ marginTop: -4 }}>{repeatText({ ...b, every: ['2', '3', '6', '12'].includes(freq) ? Number(freq) : undefined })} · {TR_MONTHS[Number(b.from.slice(5)) - 1]} {b.from.slice(0, 4)} – {TR_MONTHS[Number(b.until.slice(5)) - 1]} {b.until.slice(0, 4)}</p>}
-      {kind === 'gelir' && (
-        <label className="check"><input type="checkbox" checked={b.source === 'kurum'} onChange={(e) => setB({ ...b, source: e.target.checked ? 'kurum' : undefined })} /> Kurumdan gelen ödeme (Puantaj'da beklenenle karşılaştırılır)</label>
-      )}
       <label className="field"><span>Not</span><input value={b.note ?? ''} onChange={(e) => setB({ ...b, note: e.target.value || undefined })} placeholder={t.notePh} /></label>
       <div className="field">
         <span>Renk</span>

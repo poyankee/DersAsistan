@@ -5,8 +5,22 @@ import type { Category } from './types'
 import { isNative } from './native'
 import { dropLegacy, flush, persistNative, persistWebSnapshot, readCandidates, readSnapshots, setLegacyLocalKey } from './persist'
 import { DEFAULT_CATEGORIES, emptyData, parseData } from './schema'
-import { addDays, todayISO } from './date'
+import { addDays, nowHM, todayISO } from './date'
 import { showToast } from './toast'
+import { activeScene } from './scenes'
+import { accentOf } from './accent'
+import { pendingLogs } from './lessonLog'
+import { payReminders } from './reminders'
+import { upcomingBills } from './bills'
+import { countdownItems } from './countdown'
+
+/** hsl → #rrggbb (widget renkleri için) */
+function hslHex(h: number, s: number, l: number): string {
+  const k = (n: number) => (n + h / 30) % 12
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100)
+  const f = (n: number) => Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0')
+  return `#${f(0)}${f(8)}${f(4)}`
+}
 
 const KEY = 'ders-asistan-v1'
 
@@ -91,7 +105,22 @@ function widgetPayload(d: AppData): string {
     .filter((t) => !t.done && (!t.due || t.due <= from))
     .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))
     .map((t) => ({ title: t.title, late: !!t.due && t.due < from }))
-  return JSON.stringify({ v: 2, accent: d.settings.accent ?? 'mor', items, tasks: tasks.slice(0, 5), taskCount: tasks.length })
+  // v3: temanın renkleri, hatırlatmalar ve geri sayım (diğer widget'lar için)
+  const sc = activeScene(d.settings.scene, from)
+  const a = sc ?? accentOf(d.settings.accent)
+  const theme = { a: hslHex(a.h, Math.min(70, a.s + 8), a.l), a2: hslHex(a.h2, Math.min(70, a.s + 8), Math.max(20, a.l - 10)), soft: hslHex(a.h, 45, 94) }
+  const now = nowHM()
+  const lateTasks = d.tasks.filter((t) => !t.done && t.due && t.due < from)
+  const remind = {
+    book: pendingLogs(d, from, now, 7).length,
+    pay: payReminders(d, from).length,
+    late: lateTasks.length,
+    lateTitle: lateTasks[0]?.title ?? '',
+    today: d.tasks.filter((t) => !t.done && t.due === from).length,
+    bills: upcomingBills(d, from, 3).length,
+  }
+  const countdown = countdownItems(d, from, 3).map((c) => ({ title: c.title, date: c.date, kind: c.kind }))
+  return JSON.stringify({ v: 3, accent: d.settings.accent ?? 'mor', theme, items, tasks: tasks.slice(0, 5), taskCount: tasks.length, remind, countdown })
 }
 
 let ready = false

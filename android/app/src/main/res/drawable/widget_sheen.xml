@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Renkli zeminin üstünde hafif parlaklık (düz rengi gradyan gibi gösterir) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="45" android:startColor="#00FFFFFF" android:endColor="#38FFFFFF" android:type="linear" />
+    <corners android:radius="18dp" />
+</shape>

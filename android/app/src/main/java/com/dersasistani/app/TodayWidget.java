@@ -58,7 +58,7 @@ public class TodayWidget extends AppWidgetProvider {
         super.onReceive(context, intent);
         String a = intent.getAction();
         if (ACTION_TICK.equals(a) || Intent.ACTION_DATE_CHANGED.equals(a) || Intent.ACTION_TIME_CHANGED.equals(a) || Intent.ACTION_TIMEZONE_CHANGED.equals(a)) {
-            refreshAll(context);
+            Widgets.refreshAll(context);
         }
     }
 
@@ -113,19 +113,6 @@ public class TodayWidget extends AppWidgetProvider {
         return m == 0 ? h + " sa sonra" : h + " sa " + m + " dk sonra";
     }
 
-    private static int headFor(String accent) {
-        if (accent == null) return R.drawable.widget_head_mor;
-        switch (accent) {
-            case "mavi": return R.drawable.widget_head_mavi;
-            case "turkuaz": return R.drawable.widget_head_turkuaz;
-            case "yesil": return R.drawable.widget_head_yesil;
-            case "turuncu": return R.drawable.widget_head_turuncu;
-            case "pembe": return R.drawable.widget_head_pembe;
-            case "kirmizi": return R.drawable.widget_head_kirmizi;
-            default: return R.drawable.widget_head_mor;
-        }
-    }
-
     private static PendingIntent link(Context context, int code, String uri) {
         Intent i = new Intent(context, MainActivity.class);
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -155,7 +142,7 @@ public class TodayWidget extends AppWidgetProvider {
 
         List<Item> todays = new ArrayList<>();
         List<Item> tomorrows = new ArrayList<>();
-        String accent = "mor";
+        int accentColor = 0xFF8B6A52;
         int taskCount = 0;
         String firstTask = null;
         boolean firstLate = false;
@@ -164,7 +151,7 @@ public class TodayWidget extends AppWidgetProvider {
             String raw = prefs.getString(KEY, null);
             if (raw != null) {
                 JSONObject data = new JSONObject(raw);
-                accent = data.optString("accent", "mor");
+                accentColor = Widgets.accent(data);
                 // v2: hazır başlık/renk; eski sürümün verisi uygulama bir kez açılınca yenilenir
                 JSONArray arr = data.optJSONArray("items");
                 if (arr == null) arr = data.optJSONArray("events");
@@ -199,7 +186,8 @@ public class TodayWidget extends AppWidgetProvider {
             return v;
         }
 
-        v.setInt(R.id.w_head, "setBackgroundResource", headFor(accent));
+        // Başlık temanın renginde (beyaz zemin koddan boyanır)
+        v.setInt(R.id.w_head_bg, "setColorFilter", accentColor);
         Collections.sort(todays, (a, b) -> a.start.compareTo(b.start));
         Collections.sort(tomorrows, (a, b) -> a.start.compareTo(b.start));
 
@@ -222,7 +210,7 @@ public class TodayWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.w_hero_title, current.title);
             v.setTextViewText(R.id.w_hero_sub, current.start + " – " + current.end + (next != null ? "   ·   Sonra: " + next.start + " " + next.title : ""));
         } else if (next != null) {
-            v.setTextViewText(R.id.w_hero_label, "SIRADAKİ · " + inMinutes(next.startMin - nowMin).toUpperCase(new Locale("tr")));
+            v.setTextViewText(R.id.w_hero_label, "SIRADAKİ DERS");
             v.setTextViewText(R.id.w_hero_title, next.title);
             v.setTextViewText(R.id.w_hero_sub, next.start + " – " + next.end + (next.sub.isEmpty() ? "" : "   ·   " + next.sub));
         } else if (active > 0) {
@@ -251,10 +239,10 @@ public class TodayWidget extends AppWidgetProvider {
             v.setTextViewText(SUB[shown], live ? "● Şu an · " + it.sub : it.sub);
             if (past) {
                 // Açık ve koyu temada okunur, soluk bir gri
-                v.setTextColor(TIME[shown], 0xFF9896B0);
-                v.setTextColor(END[shown], 0xFF9896B0);
-                v.setTextColor(TITLE[shown], 0xFF9896B0);
-                v.setTextColor(SUB[shown], 0xFF9896B0);
+                v.setTextColor(TIME[shown], 0xFF9C958E);
+                v.setTextColor(END[shown], 0xFF9C958E);
+                v.setTextColor(TITLE[shown], 0xFF9C958E);
+                v.setTextColor(SUB[shown], 0xFF9C958E);
             }
             shown++;
         }

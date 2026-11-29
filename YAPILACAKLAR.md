@@ -119,6 +119,8 @@ Her sonucu elle girmek yorucu olacağı için girişi otomatikleştirecek seçen
 - v0.10 Android geri hareketi, görev kategorileri / sıralama / önemli işareti / alt adımlar / ekler,
   takvimde sade kutular, takvimin PDF çıktısı, arama kutusu; Ödemelerim hatırlatma, takvimde ödeme günleri,
   aylık giren / çıkan; yeni ana ekran widget'ı; kalıcı APK imzası
+- v0.20 Geri sayım kartı, 3 yeni widget (Sıradaki ders, Unutma, Geri sayım), temalı sistem çubukları (yerel düzey 2),
+  takvim sağ paneli gizlenebilir, iyi geceler, puantaj kaldırıldı
 - v0.19 Yeni açılış ekranı (temaya göre), Ders Defteri sayfası, öğrenci sınıfı + süzgeç, dar kenar menüsü, takvim
   sağ paneli tablette, uyumlu koyu tema
 - v0.18 Haftada birden çok gün tekrar (gün başına saat), tatillerde de ekleme, toplu etüt/deneme, ödemede bitiş ayı

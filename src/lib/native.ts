@@ -32,6 +32,7 @@ export function openExternal(url: string) {
 
 interface WidgetBridgePlugin {
   refresh(): Promise<void>
+  setSystemBars(o: { color: string; light: boolean }): Promise<void>
   print(o: { name: string; landscape?: boolean }): Promise<void>
 }
 let widgetBridge: WidgetBridgePlugin | null = null
@@ -62,6 +63,20 @@ export function refreshWidget() {
       /* widget yoksa sorun değil */
     }
   }, 800)
+}
+
+/**
+ * Android'in üst (durum) ve alt (gezinme) çubuklarını uygulamanın rengine boyar.
+ * Eski APK'larda bu yerel işlev yoktur; sessizce atlanır.
+ */
+export function setSystemBars(color: string, light: boolean) {
+  if (!isNative) return
+  try {
+    if (!widgetBridge) widgetBridge = registerPlugin<WidgetBridgePlugin>('WidgetBridge')
+    widgetBridge.setSystemBars({ color, light }).catch(() => undefined)
+  } catch {
+    /* önemsiz */
+  }
 }
 
 let backHandler: (() => boolean) | null = null
@@ -96,13 +111,13 @@ export function waLink(phone: string, text?: string) {
   return `https://wa.me/${p}${text ? '?text=' + encodeURIComponent(text) : ''}`
 }
 
-export type AppAction = { type: 'new-lesson' | 'payment' | 'today' | 'task' | 'tasks' | 'bills' | 'wrap' | 'student' | 'event'; id?: string }
+export type AppAction = { type: 'new-lesson' | 'payment' | 'today' | 'task' | 'tasks' | 'bills' | 'wrap' | 'student' | 'event' | 'book'; id?: string }
 
 /** dersasistani://yeni-ders gibi bağlantıları eyleme çevirir */
 export function parseActionUrl(url: string): AppAction | null {
   const m = url.match(/^dersasistani:\/\/([a-z-]+)(?:\/([^?#]+))?/i)
   if (!m) return null
-  const map: Record<string, AppAction['type']> = { 'yeni-ders': 'new-lesson', odeme: 'payment', bugun: 'today', gorev: 'task', gorevler: 'tasks', odemelerim: 'bills', ders: 'wrap', ogrenci: 'student' }
+  const map: Record<string, AppAction['type']> = { 'yeni-ders': 'new-lesson', odeme: 'payment', bugun: 'today', gorev: 'task', gorevler: 'tasks', odemelerim: 'bills', ders: 'wrap', ogrenci: 'student', defter: 'book' }
   const type = map[m[1].toLowerCase()]
   return type ? { type, id: m[2] ? decodeURIComponent(m[2]) : undefined } : null
 }

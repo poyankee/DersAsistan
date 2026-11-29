@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { taskCounts } from '../lib/countdown'
 import TaskExtras from './TaskExtras'
 import { Star } from 'lucide-react'
 import DateInput from './DateInput'
@@ -76,6 +77,9 @@ export function TaskForm({ initial, onClose }: { initial: Task; onClose: () => v
           <DateInput className="mini-date" allowEmpty value={t.due ?? ''} onChange={(v) => setT({ ...t, due: v || undefined })} />
         </div>
       </div>
+      {t.due && t.due >= today && (
+        <label className="check"><input type="checkbox" checked={taskCounts(t, today)} onChange={(e) => setT({ ...t, countdown: e.target.checked })} /> Ana sayfada geri sayımda göster</label>
+      )}
       <label className="field"><span>Kategori / ilgili</span><LinkSelect groupCode={t.groupCode} studentId={t.studentId} categoryId={t.categoryId} onChange={(g, s, c) => setT({ ...t, groupCode: g, studentId: s, categoryId: c })} /></label>
       <label className="field"><span>Not (opsiyonel)</span><textarea rows={3} value={t.note ?? ''} onChange={(e) => setT({ ...t, note: e.target.value || undefined })} /></label>
       <TaskExtras task={t} onChange={setT} />

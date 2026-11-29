@@ -412,20 +412,11 @@ test('öğrenci dosyası: notlar ders kayıtlarında görünmez, Notlar sekmesin
   assert.deepEqual(errors, [])
 })
 
-test('Gelirlerim: kurumdan iki ödeme (5\'i ve 15\'i), puantajla karşılaştırma, gelir–gider raporu', async (browser) => {
+test('Gelirlerim: kurumdan iki ödeme (5\'i ve 15\'i), gelir–gider raporu; puantaj yok', async (browser) => {
   const { page, errors, nav } = await open(browser)
-  await importProgram(page, nav)
-  await page.locator('.modal-foot .btn.primary').click()
-  await page.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('ders-asistan-v1'))
-    d.settings.kurumHourlyRate = 300
-    localStorage.setItem('ders-asistan-v1', JSON.stringify(d))
-  })
-  await page.reload()
   await nav('Ödemeler')
   await page.locator('.tabs-seg button', { hasText: 'Gelirlerim' }).click()
   await page.locator('.bills .chip', { hasText: 'Kurum ek ders ücreti' }).click()
-  assert.equal(await page.locator('.modal .check input').isChecked(), true) // kurumdan gelen ödeme
   await page.locator('.modal-foot .btn.primary').click()
   for (const [amount, day] of [['1200', '05'], ['300', '15']]) {
     await page.locator('.bill-main').first().click()
@@ -435,11 +426,7 @@ test('Gelirlerim: kurumdan iki ödeme (5\'i ve 15\'i), puantajla karşılaştır
   }
   assert.match(await page.locator('.bills .kpis').innerText(), /Alınan\s*1\.500/)
   await nav('Raporlar')
-  await page.locator('.tabs-seg button', { hasText: 'Puantaj' }).click()
-  const box = await page.locator('.kurum-pay').innerText()
-  assert.match(box, /Bu ay alınan\s*1\.500/)
-  assert.match(box, /beklenen\s*1\.800/)
-  assert.match(box, /Eksik\s*300/)
+  assert.equal(await page.locator('.tabs-seg button', { hasText: 'Puantaj' }).count(), 0)
   await page.locator('.tabs-seg button', { hasText: 'Gelir – gider' }).click()
   assert.match(await page.locator('.bill-table').first().innerText(), /Gelirlerim[\s\S]*1\.500/)
   assert.deepEqual(errors, [])
@@ -713,6 +700,32 @@ test('Ders Defteri sayfası: konu yazma, gerek yok, sınıf için sorma; öğren
   assert.equal(names.length, 1)
   assert.match(names[0], /Emir/)
   assert.deepEqual(errors, [])
+})
+
+test('geri sayım kartı: ileri tarihli görev ve tek seferlik etkinlik; gece selamlaması', async (browser) => {
+  const { page, errors } = await open(browser)
+  await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('ders-asistan-v1'))
+    d.tasks = [{ id: 't1', title: 'Sezgisel Optimizasyon Proje', due: '2026-12-17', done: false, createdAt: Date.now() - 864e5 * 10 }, { id: 't2', title: 'Yarınki iş', due: '2026-11-17', done: false, createdAt: 1 }]
+    d.events = [{ id: 'e1', kind: 'diger', title: 'Konferans', date: '2026-11-20', start: '10:00', end: '12:00', status: 'planned', createdAt: 1 }]
+    d.savedAt = Date.now() + 1e6
+    localStorage.setItem('ders-asistan-v1', JSON.stringify(d))
+  })
+  await page.reload()
+  const card = page.locator('.countdown-card')
+  await card.waitFor()
+  // En yakın: Konferans (4 gün); proje listede (31 gün); 1 gün sonraki sıradan görev otomatik girmez
+  assert.match(await card.locator('.cd-hero').innerText(), /4[\s\S]*Konferans/)
+  assert.match(await card.innerText(), /Sezgisel Optimizasyon Proje[\s\S]*31 gün/)
+  assert.ok(!/Yarınki iş/.test(await card.innerText()))
+  assert.deepEqual(errors, [])
+  // Gece 00:10'da "İyi geceler"
+  const p2 = await browser.newPage({ viewport: { width: 1360, height: 900 } })
+  await p2.clock.install({ time: new Date('2026-11-16T00:10:00') })
+  await p2.goto(BASE)
+  await p2.getByRole('button', { name: 'Başlayalım' }).click()
+  assert.match(await p2.locator('.home-hello h1').innerText(), /İyi geceler/)
+  await p2.close()
 })
 
 await waitForServer()

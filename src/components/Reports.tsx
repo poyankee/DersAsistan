@@ -204,7 +204,7 @@ export function CostReport() {
   const [range, setRange] = useState<'ay' | 'yil'>('ay')
   const ym = month.slice(0, 7)
   const cur = data.settings.currency
-  const rate = data.settings.kurumHourlyRate ?? 0
+  const rate = 0 as number
   const m = (v: number) => money(Math.round(v), cur)
   const inRange = (date: string) => (range === 'ay' ? date.slice(0, 7) === ym : date.slice(0, 4) === ym.slice(0, 4))
 

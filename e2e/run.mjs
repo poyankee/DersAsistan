@@ -98,7 +98,7 @@ test('öğrenci dosyası: ders kaydı, otomatik borç, ödeme; listede tutar gö
   await page.locator('.quick-entry textarea').fill('Üslü ifadeler')
   await page.locator('.quick-entry input[placeholder="ör. Test 7"]').fill('Test 3')
   await page.locator('.quick-entry .btn.primary').click()
-  assert.match(await page.locator('.log-item').first().innerText(), /16\.11\.2026[\s\S]*Üslü ifadeler[\s\S]*Ödev: Test 3/)
+  assert.match(await page.locator('.log-item').first().innerText(), /Bugün[\s\S]*Üslü ifadeler[\s\S]*Ödev: Test 3/)
   // aynı güne ikinci kayıt üzerine yazmaz
   await page.locator('.quick-entry textarea').fill('Ek alıştırma')
   await page.locator('.quick-entry .btn.primary').click()

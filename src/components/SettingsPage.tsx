@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, Database, Download, LayoutDashboard, LifeBuoy, Lock, Palette, RefreshCw, Sparkles, Upload, type LucideIcon } from 'lucide-react'
+import { backupShareState, setBackupReminder, shareBackup } from '../lib/backupReminder'
+import { Bell, Share2, CalendarDays, ChevronLeft, ChevronRight, Database, Download, LayoutDashboard, LifeBuoy, Lock, Palette, RefreshCw, Sparkles, Upload, type LucideIcon } from 'lucide-react'
 import { decryptText, encryptText, isEncrypted } from '../lib/crypto'
 import { APP_VERSION } from '../lib/version'
 import { emptyData, normalize, saveGroup, setData, useData } from '../lib/store'
@@ -149,6 +150,7 @@ export default function SettingsPage() {
             Verileriniz sadece bu cihazda saklanır. Yedeği Google Drive'a ya da kendinize WhatsApp'tan gönderebilirsiniz; parolalı yedekte öğrenci adları ve ücretler okunamaz.
           </p>
           <AutoBackupStatus />
+          <BackupReminderToggle />
           <div className="row wrap">
             <button className="btn primary" onClick={() => backup(false)}><Download size={16} /> Yedek al</button>
             <button className="btn" onClick={() => backup(true)}><Lock size={16} /> Parolalı yedek al</button>
@@ -206,6 +208,19 @@ export default function SettingsPage() {
           {section && content[section]}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Haftalık "yedeği dışarıya gönder" hatırlatması (bu cihaz için) */
+function BackupReminderToggle() {
+  const [on, setOn] = useState(() => !backupShareState().off)
+  const last = backupShareState().last
+  return (
+    <div className="row wrap middle" style={{ minHeight: 0, margin: '8px 0 12px' }}>
+      <label className="check"><input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); setBackupReminder(e.target.checked) }} /> Haftada bir "yedeği Drive'a gönder" hatırlatması</label>
+      <button className="btn small" onClick={() => void shareBackup()}><Share2 size={15} /> Şimdi gönder</button>
+      {last && <span className="muted small">Son gönderim / hatırlatma: {formatDMY(last)}</span>}
     </div>
   )
 }

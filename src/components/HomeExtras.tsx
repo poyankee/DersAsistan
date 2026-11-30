@@ -4,7 +4,7 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, FileText, Lightbulb, Pl
 import type { OpenEvent } from '../App'
 import type { Memo, Task } from '../lib/types'
 import { deleteMemo, eventColor, saveMemo, saveTask, useData, lessonName } from '../lib/store'
-import { TR_DAYS_SHORT, addDays, addMonths, formatDMY, fromISO, monthLabel, startOfMonth, startOfWeek, todayISO } from '../lib/date'
+import { TR_DAYS_SHORT, addDays, addMonths, formatDMY, fromISO, monthLabel, startOfMonth, startOfWeek, todayISO, formatDMYDay } from '../lib/date'
 import { upcomingBills } from '../lib/bills'
 import { isOff } from '../lib/status'
 import { showToast } from '../lib/toast'
@@ -14,7 +14,7 @@ import { newTask } from './TaskExamForms'
 import Modal from './Modal'
 
 /** "Bugün", "Yarın" ya da "17 Ara Per" */
-export const dayWord = (iso: string, today: string) => (iso === today ? 'Bugün' : iso === addDays(today, 1) ? 'Yarın' : `${fromISO(iso).getDate()} ${monthLabel(iso).split(' ')[0].slice(0, 3)} ${TR_DAYS_SHORT[(fromISO(iso).getDay() + 6) % 7]}`)
+export const dayWord = (iso: string, today: string) => formatDMYDay(iso, today)
 
 /* ---------------- Görevlerim ---------------- */
 

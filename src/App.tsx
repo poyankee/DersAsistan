@@ -20,6 +20,7 @@ import SearchModal from './components/SearchModal'
 import LockScreen from './components/LockScreen'
 import Intro from './components/Intro'
 import { requestIntent } from './lib/intents'
+import { maybeRemindBackup } from './lib/backupReminder'
 import { getPref, setPref, setPrefJson } from './lib/prefs'
 import { showToast } from './lib/toast'
 import { fromMinutes, nowHM, toMinutes, todayISO } from './lib/date'
@@ -96,13 +97,17 @@ export default function App() {
 
   // Açılıştan kısa süre sonra diğer sayfaları arka planda hazırla (ilk geçişte bekleme olmasın)
   useEffect(() => {
+    const b = setTimeout(maybeRemindBackup, 6000)
     const t = setTimeout(() => {
       void import('./components/CalendarPage')
       void import('./components/TasksPage')
       void import('./components/PeoplePage')
       void import('./components/LessonBookPage')
     }, 2500)
-    return () => clearTimeout(t)
+    return () => {
+      clearTimeout(t)
+      clearTimeout(b)
+    }
   }, [])
 
   // Kenar menüsü varsayılan olarak dar; tercih bu cihazda saklanır

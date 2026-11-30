@@ -86,6 +86,15 @@ export function formatDMY(iso: string): string {
 }
 
 /** 16.11.2026 Pzt */
-export function formatDMYDay(iso: string): string {
-  return `${formatDMY(iso)} ${TR_DAYS_SHORT[weekdayIndex(iso)]}`
+/**
+ * Listelerde ve kartlarda tek tip tarih: "Bugün", "Yarın", "Dün" ya da "17 Ara Pzt"
+ * (başka yıldaysa "17 Ara 2027 Pzt"). Formlarda ve raporlarda formatDMY (17.12.2026) kullanılır.
+ */
+export function formatDMYDay(iso: string, today = todayISO()): string {
+  if (iso === today) return 'Bugün'
+  if (iso === addDays(today, 1)) return 'Yarın'
+  if (iso === addDays(today, -1)) return 'Dün'
+  const d = fromISO(iso)
+  const y = iso.slice(0, 4) !== today.slice(0, 4) ? ` ${d.getFullYear()}` : ''
+  return `${d.getDate()} ${TR_MONTHS[d.getMonth()].slice(0, 3)}${y} ${TR_DAYS_SHORT[weekdayIndex(iso)]}`
 }

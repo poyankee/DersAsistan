@@ -1,4 +1,5 @@
 import { tap } from '../lib/a11y'
+import { takeIntent } from '../lib/intents'
 import PageArt from './PageArt'
 import { useMemo, useState } from 'react'
 import { happened } from '../lib/status'
@@ -24,7 +25,7 @@ export default function StudentsPage({ openEvent, selected, onSelect, payPick, o
 }) {
   const data = useData()
   const today = todayISO()
-  const [editing, setEditing] = useState<Student | null>(null)
+  const [editing, setEditing] = useState<Student | null>(() => (takeIntent('new-student') ? newStudent() : null))
   const [paying, setPaying] = useState<Payment | null>(null)
   const [noteFor, setNoteFor] = useState<Student | null>(null)
   const [showInactive, setShowInactive] = useState(false)

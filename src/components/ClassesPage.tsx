@@ -74,7 +74,6 @@ export default function ClassesPage({ openEvent, open, setOpen, onAddExam, onAdd
           ))}
         </div>
       )}
-      <PageArt foot />
     </div>
   )
 }

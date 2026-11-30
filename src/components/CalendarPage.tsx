@@ -11,6 +11,7 @@ import CalendarPrint from './CalendarPrint'
 import Modal from './Modal'
 import { MAX_PX, MIN_PX } from './calendarShared'
 import TimeGrid from './CalendarTimeGrid'
+import { takeIntent } from '../lib/intents'
 import CalendarSide from './CalendarSide'
 import MonthGrid, { DayPanel } from './CalendarMonth'
 
@@ -93,7 +94,7 @@ export default function CalendarPage({ openEvent, onAddExam, onOpenTask, initial
   // Ay görünümünde seçili gün: seçim yoksa (ya da başka aydaysa) bugün / ayın ilk günü
   const monthDay = monthSel && monthSel.slice(0, 7) === cursor.slice(0, 7) ? monthSel : todayISO().slice(0, 7) === cursor.slice(0, 7) ? todayISO() : startOfMonth(cursor)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [importOpen, setImportOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(() => takeIntent('import-schedule'))
   const [icsOpen, setIcsOpen] = useState(false)
   const [printOpen, setPrintOpen] = useState(false)
   const [freeOpen, setFreeOpen] = useState(false)

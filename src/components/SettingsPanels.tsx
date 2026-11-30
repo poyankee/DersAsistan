@@ -6,7 +6,6 @@ import DateInput from './DateInput'
 import { Bell, BookOpen, Bug, KeyRound, Sparkles, Palette, RotateCcw, ShieldCheck, Trash2, ChevronDown, ChevronUp, LayoutList } from 'lucide-react'
 import { autoBackupInfo, readSnapshots } from '../lib/persist'
 import { makeLock } from '../lib/lock'
-import { ACCENTS, accentOf } from '../lib/accent'
 import { APP_VERSION, CHANGELOG } from '../lib/version'
 import { clearErrors, errorReport, readErrors } from '../lib/errlog'
 import { deleteCategory, deleteHoliday, emptyTrash, normalize, restoreTrash, saveCategory, saveHoliday, setData, useData } from '../lib/store'
@@ -68,7 +67,7 @@ export function AppearancePanel() {
   const data = useData()
   const theme = data.settings.theme ?? 'system'
   const scale = data.settings.fontScale ?? 1
-  const sceneSet = data.settings.scene ?? 'gunbatimi'
+  const sceneSet = !data.settings.scene || data.settings.scene === 'klasik' ? 'gunbatimi' : data.settings.scene
   return (
     <section className="panel">
       <h3 className="row-title"><Palette size={18} /> Görünüm</h3>
@@ -91,26 +90,8 @@ export function AppearancePanel() {
             </div>
             <span>Mevsime göre <small>· şu an {activeScene('otomatik', todayISO())!.name}</small></span>
           </button>
-          <button className={'scene-card' + (sceneSet === 'klasik' ? ' sel' : '')} onClick={() => setSettings({ scene: 'klasik' })} aria-pressed={sceneSet === 'klasik'}>
-            <div className="classic-thumb" />
-            <span>Klasik renkli</span>
-          </button>
         </div>
       </div>
-      {sceneSet === 'klasik' && <div className="field">
-        <span>Ana renk</span>
-        <div className="accent-list">
-          {ACCENTS.map((a) => (
-            <button
-              key={a.id}
-              className={'accent-swatch' + (accentOf(data.settings.accent).id === a.id ? ' sel' : '')}
-              style={{ background: `linear-gradient(135deg, hsl(${a.h} ${a.s}% ${a.l}%), hsl(${a.h2} ${a.s}% ${a.l}%))` }}
-              onClick={() => setSettings({ accent: a.id })}
-              aria-label={a.name}
-            ><span>{a.name}</span></button>
-          ))}
-        </div>
-      </div>}
       <div className="row wrap">
         <div className="field">
           <span>Açık / koyu</span>

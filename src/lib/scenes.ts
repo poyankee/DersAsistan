@@ -36,8 +36,8 @@ export function seasonScene(month: number): SceneId {
 
 /** Ayara göre etkin manzara (klasik görünümde yok) */
 export function activeScene(setting: SceneSetting | undefined, today: string): SceneDef | null {
-  const s = setting ?? 'gunbatimi'
-  if (s === 'klasik') return null
+  // "Klasik renkli" tema kaldırıldı; eski ayar Gün batımı olarak açılır
+  const s = !setting || setting === 'klasik' ? 'gunbatimi' : setting
   const id = s === 'otomatik' ? seasonScene(Number(today.slice(5, 7))) : s
   return SCENES.find((x) => x.id === id) ?? SCENES[0]
 }

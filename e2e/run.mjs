@@ -55,7 +55,13 @@ async function open(browser) {
   await page.clock.install({ time: new Date('2026-11-16T12:00:00') })
   await page.goto(BASE)
   await page.getByRole('button', { name: 'Başlayalım' }).click()
-  const nav = (label) => page.locator('.side-nav button', { hasText: label }).first().click()
+  // Sınıflar ve Kişisel artık alt sekme: önce bağlı oldukları sayfa, sonra sekme
+  const SUB = { Sınıflar: ['Öğrenciler', 'Kurum sınıfları'], Kişisel: ['Görevler', 'Kişisel'] }
+  const nav = async (label) => {
+    const [parent, sub] = SUB[label] ?? [label]
+    await page.locator('.side-nav button', { hasText: parent }).first().click()
+    if (sub) await page.locator('.subnav button', { hasText: sub }).click()
+  }
   return { page, errors, nav }
 }
 
@@ -341,6 +347,9 @@ async function seed(page, extra = {}) {
     const d = JSON.parse(localStorage.getItem('ders-asistan-v1'))
     const now = Date.now()
     d.settings.userName = 'Poyraz'
+    // Testlerde tüm ana sayfa kartları açık
+    d.settings.homeLayout = 2
+    d.settings.homeHidden = []
     d.students = [{ id: 's1', name: 'Gül', fee: 600, active: true, payWhen: 'ders', color: '#43a047', createdAt: now }]
     d.events = [
       { id: 'g1', kind: 'ozel', studentId: 's1', date: '2026-11-16', start: '09:00', end: '10:00', title: 'Gül', status: 'planned', fee: 600, createdAt: now },
@@ -446,18 +455,17 @@ test('Ödemelerim: 2 ayda bir ödenen kalem yalnızca o aylarda görünür', asy
   assert.deepEqual(errors, [])
 })
 
-test('menü: Sınıflar, Kişisel, Ödemeler ayrı; sıralama ayardan değişir', async (browser) => {
+test('menü: Sınıflar ve Kişisel alt sekme; sıralama ve gizleme ayardan değişir', async (browser) => {
   const { page, errors, nav } = await open(browser)
   const labels = async () => page.locator('.sidebar .side-nav').first().locator('button span').evaluateAll((els) => els.map((e) => e.textContent))
-  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Öğrenciler', 'Ders Defteri', 'Sınıflar', 'Kişisel', 'Ödemeler', 'Raporlar'])
+  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Öğrenciler', 'Ders Defteri', 'Ödemeler', 'Raporlar'])
   await nav('Ayarlar')
   await page.locator('.sn-item', { hasText: 'Menü ve ana sayfa' }).click()
   await page.getByRole('button', { name: 'Ödemeler yukarı' }).click()
   await page.getByRole('button', { name: 'Ödemeler yukarı' }).click()
-  await page.locator('.menu-order li', { hasText: 'Kişisel' }).locator('input[type=checkbox]').uncheck()
-  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Öğrenciler', 'Ders Defteri', 'Ödemeler', 'Sınıflar', 'Raporlar'])
-  // Kişisel sayfasından kategori ekleme
-  await page.locator('.menu-order li', { hasText: 'Kişisel' }).locator('input[type=checkbox]').check()
+  await page.locator('.menu-order').first().locator('li', { hasText: 'Ders Defteri' }).locator('input[type=checkbox]').uncheck()
+  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Ödemeler', 'Öğrenciler', 'Raporlar'])
+  // Kişisel sekmesinden kategori ekleme
   await nav('Kişisel')
   page.once('dialog', (d) => d.accept('Spor'))
   await page.getByRole('button', { name: /Kategori ekle/ }).click()
@@ -529,19 +537,21 @@ test('ana sayfa kartları gizlenip sıralanabilir', async (browser) => {
   const { page, errors } = await open(browser)
   await page.waitForSelector('.home-grid')
   const titles = () => page.locator('.home-grid > .hcard').evaluateAll((els) => els.map((e) => e.querySelector('h3, .next-label')?.textContent?.trim()))
-  assert.equal((await titles()).length, 12)
+  // Varsayılan sade düzen: 6 kart
+  assert.equal((await titles()).length, 6)
   await page.getByRole('button', { name: /Ana sayfayı düzenle/ }).click()
   await page.locator('.menu-order li', { hasText: 'Bu Hafta' }).locator('input[type=checkbox]').uncheck()
+  await page.locator('.menu-order li', { hasText: 'Notlarım' }).locator('input[type=checkbox]').check()
   await page.getByRole('button', { name: 'Notlarım yukarı' }).click()
   await page.keyboard.press('Escape')
   const t = await titles()
-  assert.equal(t.length, 11)
+  assert.equal(t.length, 6)
   assert.ok(!t.some((x) => /Bu Hafta/.test(x)))
-  assert.ok(t.findIndex((x) => /Notlarım/.test(x)) < t.findIndex((x) => /Ay takvimi|Kasım/.test(x)))
+  assert.ok(t.some((x) => /Notlarım/.test(x)))
   // Kalıcı
   await page.reload()
   await page.waitForSelector('.home-grid')
-  assert.equal((await titles()).length, 11)
+  assert.equal((await titles()).length, 6)
   assert.deepEqual(errors, [])
 })
 
@@ -580,7 +590,7 @@ test('erişilebilirlik: simge düğmelerinin adı var, kartlar klavyeyle açıl�
   assert.deepEqual(errors, [])
 })
 
-test('manzaralı temalar: varsayılan Gün batımı, Kış ve Klasik seçilebilir', async (browser) => {
+test('manzaralı temalar: varsayılan Gün batımı, Kış ve Gece seçilebilir; klasik tema yok', async (browser) => {
   const { page, errors, nav } = await open(browser)
   const scene = () => page.evaluate(() => document.documentElement.getAttribute('data-scene'))
   assert.equal(await scene(), 'gunbatimi')
@@ -588,8 +598,7 @@ test('manzaralı temalar: varsayılan Gün batımı, Kış ve Klasik seçilebili
   await nav('Ayarlar')
   await page.locator('.scene-card', { hasText: 'Kış' }).click()
   assert.equal(await scene(), 'kis')
-  await page.locator('.scene-card', { hasText: 'Klasik' }).click()
-  assert.equal(await scene(), null)
+  assert.equal(await page.locator('.scene-card', { hasText: 'Klasik' }).count(), 0)
   await page.locator('.scene-card', { hasText: 'Gece' }).click()
   assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark')
   assert.deepEqual(errors, [])

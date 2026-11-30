@@ -15,20 +15,21 @@ import PayRemindersModal, { usePayReminders } from './components/PayReminders'
 import Modal from './components/Modal'
 import { ExamForm, TaskForm, newExam, newTask } from './components/TaskExamForms'
 import type { CalEvent, Exam, Task } from './lib/types'
-import { getData, isReady, setData, takeLoadNotice, undoLast, useData } from './lib/store'
+import { getData, isReady, takeLoadNotice, undoLast, useData } from './lib/store'
 import { accentOf, applyAccent } from './lib/accent'
 import { useScene } from './lib/useScene'
 import Landscape from './components/Landscape'
 import SearchModal from './components/SearchModal'
 import LockScreen from './components/LockScreen'
 import Intro from './components/Intro'
+import { requestIntent } from './lib/intents'
 import { showToast } from './lib/toast'
 import { fromMinutes, nowHM, toMinutes, todayISO } from './lib/date'
 import { onAppAction, setBackHandler, setSystemBars } from './lib/native'
 import { syncSoon } from './lib/syncManager'
 import SyncBadge from './components/SyncBadge'
 import { syncNotifications } from './lib/notify'
-import { NAV_LABEL, navOrder, type NavTab } from './lib/nav'
+import { NAV_LABEL, NAV_PARENT, navOrder, type NavTab } from './lib/nav'
 import PaymentsPage, { type PayTab } from './components/PaymentsPage'
 
 // Raporlar ve Ayarlar yalnızca açıldıklarında yüklenir
@@ -60,6 +61,8 @@ export default function App() {
   const [payTab, setPayTab] = useState<{ tab: PayTab; n: number } | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
   const order = navOrder(data.settings)
+  // Alt sekmeler (Sınıflar, Kişisel) menüde bağlı oldukları sayfayı seçili gösterir
+  const navTab = tab === 'ayarlar' ? tab : NAV_PARENT[tab] ?? tab
   const bookCount = pendingLogs(data, todayISO(), nowHM(), 7).length
   const TABS = order.map((id) => ({ id, label: NAV_LABEL[id], short: NAV_LABEL[id], icon: ICONS[id] }))
   const goBills = (t: PayTab = 'gider') => {
@@ -258,7 +261,7 @@ export default function App() {
         <SyncBadge onClick={() => go('ayarlar')} />
         <nav className="side-nav">
           {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)} title={t.label}>
+            <button key={t.id} className={navTab === t.id ? 'active' : ''} onClick={() => go(t.id)} title={t.label}>
               <t.icon size={19} strokeWidth={2} />
               <span>{t.label}</span>
               {t.id === 'ozel' && reminders.length > 0 && <em className="nav-badge" aria-label={`${reminders.length} ödeme bekleniyor`}>{reminders.length}</em>}
@@ -282,6 +285,8 @@ export default function App() {
       <main className="content">
         <div key={tab} className="page-anim">
         {tab === 'bugun' && <TodayPage openEvent={openEvent} goCalendar={goCalendar} goSettings={() => go('ayarlar')} onSearch={() => setSearching(true)} openTask={setTask} goBills={() => goBills('gider')} goTasks={() => go('gorevler')} onNewEvent={newEvent} onNewTask={() => setTask(newTask())} goReports={() => go('ozet')} reminderCount={reminders.length} onReminders={() => setRemindOpen(true)} onOpenExam={setExam} onAddExam={() => setExam(newExam())} goBook={() => go('defter')} />}
+        {(tab === 'gorevler' || tab === 'kisisel') && <SubTabs value={tab} items={[['gorevler', 'Görevler'], ['kisisel', 'Kişisel']]} onChange={go} />}
+        {(tab === 'ozel' || tab === 'siniflar') && !studentId && !classCode && !payPick && <SubTabs value={tab} items={[['ozel', 'Özel ders öğrencileri'], ['siniflar', 'Kurum sınıfları']]} onChange={go} />}
         {tab === 'gorevler' && <TasksPage onOpen={setTask} />}
         {tab === 'defter' && <LessonBookPage openEvent={openEvent} />}
         {tab === 'odemeler' && <PaymentsPage key={payTab?.n ?? 0} initial={payTab?.tab} openStudent={openStudent} />}
@@ -325,14 +330,14 @@ export default function App() {
 
       <nav className="bottom-nav">
         {TABS.slice(0, BOTTOM_COUNT).map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
-            <span className="pill"><t.icon size={21} strokeWidth={tab === t.id ? 2.4 : 2} />{t.id === 'ozel' && reminders.length > 0 && <em className="nav-badge">{reminders.length}</em>}</span>
+          <button key={t.id} className={navTab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
+            <span className="pill"><t.icon size={21} strokeWidth={navTab === t.id ? 2.4 : 2} />{t.id === 'ozel' && reminders.length > 0 && <em className="nav-badge">{reminders.length}</em>}</span>
             <span className="lbl">{t.short}</span>
           </button>
         ))}
         {(() => {
           const rest = TABS.slice(BOTTOM_COUNT)
-          const inRest = tab === 'ayarlar' || rest.some((t) => t.id === tab)
+          const inRest = tab === 'ayarlar' || rest.some((t) => t.id === navTab)
           const badge = rest.some((t) => t.id === 'ozel') && reminders.length > 0
           return (
             <button className={inRest ? 'active' : ''} onClick={() => setMoreOpen(true)}>
@@ -346,7 +351,7 @@ export default function App() {
         <Modal title="Menü" onClose={() => setMoreOpen(false)}>
           <div className="action-grid more-grid">
             {[...TABS.slice(BOTTOM_COUNT), { id: 'ayarlar' as Tab, label: 'Ayarlar', short: 'Ayarlar', icon: Settings }].map((t) => (
-              <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => { setMoreOpen(false); go(t.id) }}>
+              <button key={t.id} className={navTab === t.id ? 'active' : ''} onClick={() => { setMoreOpen(false); go(t.id) }}>
                 <t.icon size={22} /><span>{t.label}</span>
                 {t.id === 'ozel' && reminders.length > 0 && <em className="nav-badge">{reminders.length}</em>}
               </button>
@@ -393,9 +398,20 @@ export default function App() {
       <Toasts />
       <UpdateBanner />
       {!data.settings.introSeen && data.events.length === 0 && data.students.length === 0 && (
-        <Intro onDone={() => setData((d) => ({ ...d, settings: { ...d.settings, introSeen: true } }))} />
+        <Intro onDone={() => undefined} onImport={() => { requestIntent('import-schedule'); go('takvim') }} onStudent={() => { requestIntent('new-student'); go('ozel') }} />
       )}
       {locked && data.settings.lock && <LockScreen lock={data.settings.lock} onUnlock={() => setLocked(false)} />}
+    </div>
+  )
+}
+
+/** Bir menü sayfasının alt sekmeleri (ör. Öğrenciler → Özel ders / Kurum sınıfları) */
+function SubTabs({ value, items, onChange }: { value: Tab; items: [Tab, string][]; onChange: (t: Tab) => void }) {
+  return (
+    <div className="subnav" role="tablist">
+      {items.map(([t, l]) => (
+        <button key={t} role="tab" aria-selected={value === t} className={value === t ? 'active' : ''} onClick={() => onChange(t)}>{l}</button>
+      ))}
     </div>
   )
 }

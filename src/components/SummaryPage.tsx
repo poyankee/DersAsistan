@@ -10,23 +10,34 @@ import { CashReport, CostReport, StudentReport } from './Reports'
 import { addMonths, formatDMY, monthLabel, startOfMonth, todayISO } from '../lib/date'
 import { money } from '../lib/util'
 
-type STab = 'ogrenci' | 'ozet' | 'gelirgider' | 'maliyet' | 'gelir'
+type STab = 'dersler' | 'para' | 'maliyet'
 
 /** Raporlar: yalnızca tablolar ve özetler (para işlemleri Ödemeler sayfasında) */
 export default function SummaryPage() {
-  const [tab, setTab] = useState<STab>('ogrenci')
-  const T: [STab, string][] = [['ogrenci', 'Ders sayıları'], ['ozet', 'Aylık özet'], ['gelirgider', 'Gelir – gider'], ['maliyet', 'Maliyet'], ['gelir', 'Ders geliri']]
+  const [tab, setTab] = useState<STab>('dersler')
+  // Üç sekme: dersler (sayılar + aylık özet), para (gelir–gider + ders geliri), maliyet
+  const T: [STab, string][] = [['dersler', 'Dersler'], ['para', 'Gelir – gider'], ['maliyet', 'Maliyet']]
   return (
     <div className="page">
       <div className="page-head art-head"><PageArt /><h2>Raporlar</h2></div>
       <div className="seg tabs-seg scroll-seg">
         {T.map(([k, l]) => <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
-      {tab === 'ogrenci' && <StudentReport />}
-      {tab === 'ozet' && <MonthlySummary />}
-      {tab === 'gelirgider' && <CashReport />}
+      {tab === 'dersler' && (
+        <>
+          <StudentReport />
+          <h3 className="report-sep">Aylık özet</h3>
+          <MonthlySummary />
+        </>
+      )}
+      {tab === 'para' && (
+        <>
+          <CashReport />
+          <h3 className="report-sep">Özel ders geliri (son 12 ay)</h3>
+          <IncomePanel />
+        </>
+      )}
       {tab === 'maliyet' && <CostReport />}
-      {tab === 'gelir' && <IncomePanel />}
     </div>
   )
 }

@@ -3,7 +3,11 @@ import type { Settings } from './types'
 /** Soldaki menünün sayfaları (Ayarlar hariç; o her zaman en altta) */
 export type NavTab = 'bugun' | 'takvim' | 'defter' | 'gorevler' | 'ozel' | 'siniflar' | 'kisisel' | 'odemeler' | 'ozet'
 
-export const NAV_DEFAULT: NavTab[] = ['bugun', 'takvim', 'gorevler', 'ozel', 'defter', 'siniflar', 'kisisel', 'odemeler', 'ozet']
+/** Menüdeki sayfalar. Sınıflar "Öğrenciler"in, Kişisel "Görevler"in alt sekmesidir. */
+export const NAV_DEFAULT: NavTab[] = ['bugun', 'takvim', 'gorevler', 'ozel', 'defter', 'odemeler', 'ozet']
+
+/** Alt sekmelerin bağlı olduğu menü sayfası */
+export const NAV_PARENT: Partial<Record<NavTab, NavTab>> = { siniflar: 'ozel', kisisel: 'gorevler' }
 
 export const NAV_LABEL: Record<NavTab, string> = {
   bugun: 'Bugün',

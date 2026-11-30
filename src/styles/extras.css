@@ -45,3 +45,11 @@
 }
 .accent-list { row-gap: 28px; }
 @media (max-width: 720px) { .toasts { bottom: calc(100px + env(safe-area-inset-bottom)); } }
+.intro { overflow-y: auto; align-items: flex-start; }
+.intro-card { max-width: 620px; margin: auto 0; padding: 24px 0; }
+.intro-scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.intro-scenes .scene-thumb { height: 56px; }
+.intro-start { display: grid; gap: 8px; }
+.intro-start .choice { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; }
+.intro-start .choice svg { grid-row: 1 / span 2; color: var(--primary); }
+.intro-start .choice small { grid-column: 2; }

@@ -284,6 +284,8 @@ export interface Settings {
   /** Ana sayfa kartlarının sırası ve gizlenenler */
   homeOrder?: string[]
   homeHidden?: string[]
+  /** 2: kullanıcı yeni (6 kartlı) düzende kartları kendisi seçti */
+  homeLayout?: number
   /** Ana sayfadaki selamlamada kullanılan ad */
   userName?: string
   /** Ödeme hatırlatıcısında "sonra" denen dersler: ders kimliği → bu tarihe kadar gösterme */

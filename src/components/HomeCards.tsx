@@ -21,6 +21,14 @@ export const HOME_LABEL: Record<HomeCard, string> = {
   upcoming: 'Yaklaşanlar',
 }
 
+/** Varsayılanda gizli kartlar: ana sayfa sade kalsın (6 kart görünür), istenirse açılır */
+export const HOME_HIDDEN_DEFAULT: HomeCard[] = ['alerts', 'quick', 'free', 'month', 'memos', 'upcoming']
+
+/** Gizli kartlar: kullanıcı düzenlediyse onun seçimi (yeni düzen, v2), değilse varsayılan */
+export function homeHidden(s: Settings): Set<string> {
+  return new Set(s.homeLayout === 2 ? s.homeHidden ?? [] : HOME_HIDDEN_DEFAULT)
+}
+
 /** Kullanıcının sıraladığı kartlar (yeni kartlar sona eklenir) */
 export function homeOrder(s: Settings, includeHidden = false): HomeCard[] {
   const saved = (s.homeOrder ?? []).filter((c): c is HomeCard => (HOME_DEFAULT as string[]).includes(c))
@@ -32,7 +40,7 @@ export function homeOrder(s: Settings, includeHidden = false): HomeCard[] {
     order.splice(prev ? order.indexOf(prev) + 1 : 0, 0, c)
   })
   if (includeHidden) return order
-  const hidden = new Set(s.homeHidden ?? [])
+  const hidden = homeHidden(s)
   return order.filter((c) => !hidden.has(c))
 }
 
@@ -40,8 +48,8 @@ export function homeOrder(s: Settings, includeHidden = false): HomeCard[] {
 export function HomeCardsEditor() {
   const data = useData()
   const order = homeOrder(data.settings, true)
-  const hidden = new Set(data.settings.homeHidden ?? [])
-  const save = (homeOrder: string[], homeHidden: string[]) => setData((d) => ({ ...d, settings: { ...d.settings, homeOrder, homeHidden } }))
+  const hidden = homeHidden(data.settings)
+  const save = (homeOrder: string[], homeHidden: string[]) => setData((d) => ({ ...d, settings: { ...d.settings, homeOrder, homeHidden, homeLayout: 2 } }))
   const move = (i: number, dir: number) => {
     const j = i + dir
     if (j < 0 || j >= order.length) return
@@ -69,8 +77,8 @@ export function HomeCardsEditor() {
           </li>
         ))}
       </ol>
-      {(data.settings.homeOrder || data.settings.homeHidden?.length) && (
-        <button className="btn small ghost" onClick={() => setData((d) => ({ ...d, settings: { ...d.settings, homeOrder: undefined, homeHidden: undefined } }))}>Varsayılana dön</button>
+      {(data.settings.homeOrder || data.settings.homeLayout) && (
+        <button className="btn small ghost" onClick={() => setData((d) => ({ ...d, settings: { ...d.settings, homeOrder: undefined, homeHidden: undefined, homeLayout: undefined } }))}>Varsayılana dön</button>
       )}
     </>
   )

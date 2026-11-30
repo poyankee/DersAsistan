@@ -96,3 +96,4 @@
 /* Gider/gelir kategorileri */
 .cat-tag { font-style: normal; font-weight: 600; opacity: .8; }
 .cat-bars { margin: 6px 0 14px; }
+.report-sep { margin: 32px 0 6px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 19px; }

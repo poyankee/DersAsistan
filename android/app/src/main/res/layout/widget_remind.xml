@@ -66,13 +66,13 @@
                 android:scaleType="fitXY"
                 android:src="@drawable/widget_tint_sm" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/r_ico0"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:gravity="center"
-                android:text="✍️"
-                android:textSize="17sp" />
+                android:contentDescription="@null"
+                android:padding="8dp"
+                android:src="@drawable/ic_w_book" />
         </FrameLayout>
 
         <LinearLayout
@@ -123,13 +123,13 @@
                 android:scaleType="fitXY"
                 android:src="@drawable/widget_tint_sm" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/r_ico1"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:gravity="center"
-                android:text="✍️"
-                android:textSize="17sp" />
+                android:contentDescription="@null"
+                android:padding="8dp"
+                android:src="@drawable/ic_w_book" />
         </FrameLayout>
 
         <LinearLayout
@@ -180,13 +180,13 @@
                 android:scaleType="fitXY"
                 android:src="@drawable/widget_tint_sm" />
 
-            <TextView
+            <ImageView
                 android:id="@+id/r_ico2"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:gravity="center"
-                android:text="✍️"
-                android:textSize="17sp" />
+                android:contentDescription="@null"
+                android:padding="8dp"
+                android:src="@drawable/ic_w_book" />
         </FrameLayout>
 
         <LinearLayout
@@ -223,7 +223,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center"
-        android:text="Her şey yolunda 🌿"
+        android:text="Her şey yolunda"
         android:textColor="@color/w_muted"
         android:textSize="15sp"
         android:visibility="gone" />

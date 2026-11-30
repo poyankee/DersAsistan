@@ -156,7 +156,7 @@
 [data-scene] .sidebar .spacer + .side-nav button:not(.active) { text-shadow: 0 1px 6px rgba(0, 0, 0, .55); }
 
 /* Logo: temanın renginde açık kitap */
-.brand-mark { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff8ee; background: linear-gradient(135deg, hsl(var(--h) 42% 64%), hsl(var(--h) 36% 46%)); box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.brand-logo { border-radius: 12px; box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .45); flex: none; }
 
 /* ---------- Sayfa başlıklarındaki manzara ---------- */
 .art-head { position: relative; min-height: 64px; }

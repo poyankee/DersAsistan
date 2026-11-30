@@ -28,7 +28,7 @@ import java.io.File;
 @CapacitorPlugin(name = "Updater")
 public class UpdaterPlugin extends Plugin {
     /** Yerel (Java/Android) kod düzeyi. Yalnızca yerel kod değişince artırılır; arayüz paketi bunu karşılamalı. */
-    public static final int NATIVE_LEVEL = 2;
+    public static final int NATIVE_LEVEL = 3;
 
     static final String PREFS = "DaUpdater";
     static final String KEY_PENDING = "pending";

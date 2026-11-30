@@ -43,33 +43,35 @@ public class RemindWidget extends AppWidgetProvider {
         int soft = Widgets.accentSoft(data);
         v.setInt(R.id.r_dot, "setColorFilter", accent);
 
-        List<String[]> rows = new ArrayList<>();
+        // Her satır: simge, başlık, açıklama
+        List<Object[]> rows = new ArrayList<>();
         String target = "dersasistani://bugun";
         JSONObject r = data != null ? data.optJSONObject("remind") : null;
         if (r != null) {
             int book = r.optInt("book"), pay = r.optInt("pay"), late = r.optInt("late"), today = r.optInt("today"), bills = r.optInt("bills");
-            if (book > 0) { rows.add(new String[]{"✍️", book + " ders kaydı", "konusu yazılmadı"}); target = "dersasistani://defter"; }
-            if (pay > 0) rows.add(new String[]{"💳", pay + " ödeme", "öğrencilerden bekleniyor"});
-            if (late > 0) rows.add(new String[]{"⏰", late + " görev gecikti", r.optString("lateTitle")});
-            else if (today > 0) rows.add(new String[]{"☑️", today + " görev", "bugün bitmeli"});
-            if (bills > 0) rows.add(new String[]{"🧾", bills + " ödemem", "son günü yaklaşıyor"});
+            if (book > 0) { rows.add(new Object[]{R.drawable.ic_w_book, book + " ders kaydı", "konusu yazılmadı"}); target = "dersasistani://defter"; }
+            if (pay > 0) rows.add(new Object[]{R.drawable.ic_w_wallet, pay + " ödeme", "öğrencilerden bekleniyor"});
+            if (late > 0) rows.add(new Object[]{R.drawable.ic_w_alarm, late + " görev gecikti", r.optString("lateTitle")});
+            else if (today > 0) rows.add(new Object[]{R.drawable.ic_w_check, today + " görev", "bugün bitmeli"});
+            if (bills > 0) rows.add(new Object[]{R.drawable.ic_w_receipt, bills + " ödemem", "son günü yaklaşıyor"});
         }
         JSONArray cd = data != null ? data.optJSONArray("countdown") : null;
         if (cd != null && cd.length() > 0) {
             JSONObject c = cd.optJSONObject(0);
             int days = Widgets.daysBetween(Widgets.dateKey(Calendar.getInstance()), c.optString("date"));
-            if (days <= 7) rows.add(new String[]{"⏳", days == 0 ? "Bugün" : days + " gün kaldı", c.optString("title")});
+            if (days <= 7) rows.add(new Object[]{R.drawable.ic_w_hourglass, days == 0 ? "Bugün" : days + " gün kaldı", c.optString("title")});
         }
         v.setOnClickPendingIntent(R.id.r_root, Widgets.link(context, 20, target));
 
         for (int i = 0; i < ROW.length; i++) {
             if (i < rows.size()) {
-                String[] x = rows.get(i);
+                Object[] x = rows.get(i);
                 v.setViewVisibility(ROW[i], View.VISIBLE);
                 v.setInt(BG[i], "setColorFilter", soft);
-                v.setTextViewText(ICO[i], x[0]);
-                v.setTextViewText(TITLE[i], x[1]);
-                v.setTextViewText(SUB[i], x[2]);
+                v.setImageViewResource(ICO[i], (Integer) x[0]);
+                v.setInt(ICO[i], "setColorFilter", accent);
+                v.setTextViewText(TITLE[i], (String) x[1]);
+                v.setTextViewText(SUB[i], (String) x[2]);
             } else {
                 v.setViewVisibility(ROW[i], View.GONE);
             }

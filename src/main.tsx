@@ -24,7 +24,7 @@ Promise.race([initStore(), new Promise((r) => setTimeout(r, 3000))]).finally(() 
   setTimeout(() => {
     splash?.classList.add('hide')
     setTimeout(() => splash?.remove(), 500)
-  }, Math.max(0, 1100 - (Date.now() - started)))
+  }, Math.max(0, 600 - (Date.now() - started)))
   // Arayüz sorunsuz açıldı: yeni güncelleme paketi onaylanır, sonra arka planda güncelleme aranır
   setTimeout(() => {
     confirmRunning()

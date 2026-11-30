@@ -9,3 +9,4 @@ dist
 *.p12
 android/signing/
 update/
+e2e/visual-out/

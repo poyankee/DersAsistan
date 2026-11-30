@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.20'
+export const APP_VERSION = '0.21'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -9,9 +9,26 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
  * UpdaterPlugin.NATIVE_LEVEL ile aynı tutulur; yalnızca android/ klasöründe değişiklik olunca artırılır.
  * Telefondaki düzey daha düşükse güncelleme APK ile yapılır.
  */
-export const NATIVE_LEVEL = 2
+export const NATIVE_LEVEL = 3
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.21',
+    items: [
+      'Yeni logo (açık defter, onay ve güneş); Android 13\'te tema renkli simge, yeni bildirim simgesi',
+      'Tek ve sade açılış: Android açılış ekranı ile uygulamanın açılışı aynı logo ve renkte',
+      'Widget\'lar yeni simgelerle: Unutma ve Geri sayım\'da emojiler yerine temanın renginde simgeler',
+      'Daha sade menü: Sınıflar artık Öğrenciler\'in, Kişisel Görevler\'in sekmesi (7 sayfa)',
+      'Ana sayfa varsayılan 6 kartla gelir; diğerleri "Ana sayfayı düzenle"den açılır',
+      'Raporlar 3 sekme: Dersler, Gelir – gider, Maliyet',
+      'İlk açılışta kısa kurulum: ad, tema ve "program yükle / öğrenci ekle / boş başla"',
+      'Klasik renkli tema kaldırıldı (eski ayar Gün batımı olarak açılır)',
+      'Haftalık yedek hatırlatması: yedeği tek dokunuşla Drive\'a ya da kendinize gönderin (Ayarlar → Yedek ve veri)',
+      'Listelerde tek tip tarih: Bugün, Yarın, 17 Ara Pzt',
+      'Daha hızlı açılış: sayfalar ayrı yüklenir; tek yazı tipi; widget verisi seyrek yazılır',
+      'Bu sürüm bir kez APK güncellemesi ister (yeni simge ve açılış ekranı için)',
+    ],
+  },
   {
     version: '0.20',
     items: [

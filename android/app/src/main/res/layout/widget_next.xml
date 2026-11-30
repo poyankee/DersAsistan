@@ -26,6 +26,20 @@
         android:orientation="vertical"
         android:padding="16dp">
 
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="15dp"
+            android:layout_height="15dp"
+            android:layout_marginEnd="6dp"
+            android:alpha="0.9"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_w_clock" />
+
         <TextView
             android:id="@+id/n_label"
             android:layout_width="wrap_content"
@@ -36,6 +50,7 @@
             android:textColor="#FFFFFFFF"
             android:textSize="11sp"
             android:textStyle="bold" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/n_title"

@@ -263,3 +263,4 @@ body.dragging-now, body.dragging-now * { cursor: grabbing !important; user-selec
 .cs-date > .cs-close { position: absolute; max-width: none; }
 .side-btn.on { color: var(--primary); }
 @media (max-width: 960px) { .side-btn { display: none; } }
+@media (max-width: 720px) { .toolbar .icon-btn[title='Ders programı yükle'] { display: none; } .toolbar { gap: 6px; padding: 10px 10px 8px; } }

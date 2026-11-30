@@ -39,6 +39,7 @@ public class CountdownWidget extends AppWidgetProvider {
         int accent = Widgets.accent(data);
         v.setTextColor(R.id.c_days, accent);
         v.setTextColor(R.id.c_label, accent);
+        v.setInt(R.id.c_icon, "setColorFilter", accent);
         String today = Widgets.dateKey(Calendar.getInstance());
         JSONArray cd = data != null ? data.optJSONArray("countdown") : null;
         JSONObject first = null, second = null;
@@ -60,7 +61,9 @@ public class CountdownWidget extends AppWidgetProvider {
             return v;
         }
         int days = Widgets.daysBetween(today, first.optString("date"));
-        v.setTextViewText(R.id.c_label, kindLabel(first.optString("kind")));
+        String kind = first.optString("kind");
+        v.setTextViewText(R.id.c_label, kindLabel(kind));
+        v.setImageViewResource(R.id.c_icon, "exam".equals(kind) ? R.drawable.ic_w_school : "task".equals(kind) ? R.drawable.ic_w_flag : R.drawable.ic_w_event);
         v.setTextViewText(R.id.c_days, days == 0 ? "Bugün" : String.valueOf(days));
         v.setViewVisibility(R.id.c_unit, days == 0 ? View.GONE : View.VISIBLE);
         v.setTextViewText(R.id.c_unit, " gün");

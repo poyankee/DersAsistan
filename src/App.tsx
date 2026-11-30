@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { BarChart3, BookOpen, NotebookPen, PanelLeftClose, PanelLeftOpen, CalendarDays, CalendarPlus, GraduationCap, Home, LayoutGrid, ListTodo, Plus, School, Search, Settings, UserRound, Users, Wallet } from 'lucide-react'
+import { BarChart3, NotebookPen, PanelLeftClose, PanelLeftOpen, CalendarDays, CalendarPlus, GraduationCap, Home, LayoutGrid, ListTodo, Plus, School, Search, Settings, UserRound, Users, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { PeopleView } from './components/PeoplePage'
 import TodayPage from './components/TodayPage'
@@ -253,7 +253,7 @@ export default function App() {
     <div className={'app' + (rail ? ' rail' : '')}>
       <aside className="sidebar">
         <div className="brand">
-          {scene ? <span className="brand-mark" aria-hidden><BookOpen size={20} /></span> : <img src="./icon.svg" alt="" width={34} height={34} />}
+          <img className="brand-logo" src="./icon.svg" alt="" width={40} height={40} />
           <div>
             <b>Ders Asistanı</b>
             <small>Öğretmen ajandası</small>

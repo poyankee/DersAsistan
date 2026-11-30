@@ -1,5 +1,5 @@
 import type { AppData, CalEvent } from '../lib/types'
-import { subSuffix } from '../lib/store'
+import { lessonName } from '../lib/store'
 
 /** Takvim saat yüksekliği sınırları (yakınlaştırma) */
 export const MIN_PX = 32
@@ -13,8 +13,4 @@ export function StatusMark({ e }: { e: CalEvent }) {
 }
 
 /** Takvim kutuları için kısa ad: sınıfın adı (yoksa kodu), öğrencinin adı ya da etkinlik başlığı */
-export function shortTitle(data: AppData, e: CalEvent): string {
-  if (e.kind === 'kurum' && e.groupCode) return ((data.groups[e.groupCode]?.name || e.groupCode) + subSuffix(e, data.groups[e.groupCode]?.name || e.groupCode))
-  if (e.kind === 'ozel' && e.studentId) return data.students.find((s) => s.id === e.studentId)?.name ?? e.title
-  return e.title
-}
+export const shortTitle = (data: AppData, e: CalEvent): string => lessonName(data, e)

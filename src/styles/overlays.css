@@ -22,7 +22,7 @@
 .mini-list { margin: 6px 0; padding-left: 18px; font-size: 13px; max-height: 240px; overflow: auto; line-height: 1.6; }
 details summary { cursor: pointer; color: var(--primary); font-weight: 550; }
 
-/* ============ v0.6: özet kartı, ders sonu, + menüsü ============ */
+/* ============ Etkinlik kartı, ders sonu, + menüsü ============ */
 .peek { display: flex; flex-direction: column; gap: 12px; margin-top: -6px; }
 .peek-head { display: flex; gap: 12px; align-items: stretch; }
 .peek-bar { width: 6px; border-radius: 4px; background: var(--ev); flex: none; }

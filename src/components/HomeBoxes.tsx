@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { AlarmClock, Flag, Hourglass, BarChart3, BellRing, CalendarClock, Check, ChevronRight, Clock4, GraduationCap, NotebookPen, Plus, Receipt, Search, Wallet } from 'lucide-react'
 import type { OpenEvent } from '../App'
 import type { CalEvent, Exam, Task } from '../lib/types'
-import { saveEvents, savedToast, subSuffix, useData, eventColor } from '../lib/store'
+import { saveEvents, savedToast, useData, eventColor, lessonName } from '../lib/store'
 import { TR_DAYS_SHORT, addDays, formatDMY, fromISO, fromMinutes, nowHM, startOfWeek, toMinutes, todayISO } from '../lib/date'
 import { isOff } from '../lib/status'
 import { findFreeGaps } from '../lib/freeSlots'
@@ -11,12 +11,6 @@ import { countdownItems, type CountItem } from '../lib/countdown'
 import { upcomingBills } from '../lib/bills'
 import { usePayReminders } from './PayReminders'
 
-type Data = ReturnType<typeof useData>
-
-const nameOf = (d: Data, e: CalEvent) =>
-  e.kind === 'kurum' && e.groupCode ? ((d.groups[e.groupCode]?.name || e.groupCode) + subSuffix(e, d.groups[e.groupCode]?.name || e.groupCode))
-  : e.kind === 'ozel' && e.studentId ? d.students.find((s) => s.id === e.studentId)?.name ?? e.title
-  : e.title
 
 const daysTo = (from: string, to: string) => Math.round((fromISO(to).getTime() - fromISO(from).getTime()) / 864e5)
 const ago = (n: number) => (n === 0 ? 'Bugün' : n === 1 ? 'Dün' : `${n} gün önce`)
@@ -30,7 +24,7 @@ export function PendingBox({ openEvent, goBook }: { openEvent: OpenEvent; goBook
   const [text, setText] = useState<Record<string, string>>({})
   const save = (e: CalEvent, topic?: string) => {
     saveEvents([{ ...e, status: 'done', topic: topic?.trim() || e.topic }])
-    savedToast(topic?.trim() ? `${nameOf(data, e)}: konu kaydedildi` : `${nameOf(data, e)} yapıldı olarak işaretlendi`)
+    savedToast(topic?.trim() ? `${lessonName(data, e)}: konu kaydedildi` : `${lessonName(data, e)} yapıldı olarak işaretlendi`)
     setText((t) => ({ ...t, [e.id]: '' }))
   }
   return (
@@ -48,7 +42,7 @@ export function PendingBox({ openEvent, goBook }: { openEvent: OpenEvent; goBook
             <li key={e.id} style={{ ['--ev' as string]: eventColor(data, e) }}>
               <button className="pl-name" onClick={() => openEvent(e)}>
                 <i />
-                <b>{nameOf(data, e)}</b>
+                <b>{lessonName(data, e)}</b>
                 <small>{ago(daysTo(e.date, today))} · {e.start}</small>
               </button>
               <div className="pl-input">
@@ -57,7 +51,7 @@ export function PendingBox({ openEvent, goBook }: { openEvent: OpenEvent; goBook
                   onChange={(ev) => setText((t) => ({ ...t, [e.id]: ev.target.value }))}
                   onKeyDown={(ev) => ev.key === 'Enter' && (text[e.id] ?? '').trim() && save(e, text[e.id])}
                   placeholder="Ne işlendi? (Enter)"
-                  aria-label={`${nameOf(data, e)} dersinde işlenen konu`}
+                  aria-label={`${lessonName(data, e)} dersinde işlenen konu`}
                 />
                 <button className="pl-ok" onClick={() => save(e, text[e.id])} aria-label={(text[e.id] ?? '').trim() ? 'Konuyu kaydet' : 'Konusuz yapıldı say'} title={(text[e.id] ?? '').trim() ? 'Kaydet' : 'Konusuz "yapıldı" say'}><Check size={16} /></button>
               </div>

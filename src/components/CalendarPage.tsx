@@ -11,6 +11,7 @@ import CalendarPrint from './CalendarPrint'
 import Modal from './Modal'
 import { MAX_PX, MIN_PX } from './calendarShared'
 import TimeGrid from './CalendarTimeGrid'
+import { getPref, getPrefJson, setPref, setPrefJson } from '../lib/prefs'
 import { takeIntent } from '../lib/intents'
 import CalendarSide from './CalendarSide'
 import MonthGrid, { DayPanel } from './CalendarMonth'
@@ -30,23 +31,6 @@ function useIsMobile() {
   return m
 }
 
-function stored<T extends string | number>(key: string, fallback: T): T {
-  try {
-    const v = localStorage.getItem(key)
-    if (v === null) return fallback
-    return (typeof fallback === 'number' ? Number(v) : v) as T
-  } catch {
-    return fallback
-  }
-}
-function store(key: string, v: string | number) {
-  try {
-    localStorage.setItem(key, String(v))
-  } catch {
-    /* önemsiz */
-  }
-}
-
 export default function CalendarPage({ openEvent, onAddExam, onOpenTask, initialDate, onOpenBills, onNewTask, goTasks }: {
   initialDate?: string
   onNewTask?: () => void
@@ -59,36 +43,36 @@ export default function CalendarPage({ openEvent, onAddExam, onOpenTask, initial
   const data = useData()
   const mobile = useIsMobile()
   const [view, setViewRaw] = useState<View>(() => {
-    const v = stored<View>('cal-view', window.matchMedia('(max-width: 720px)').matches ? '3day' : 'week')
+    const v = getPref<View>('cal-view', window.matchMedia('(max-width: 720px)').matches ? '3day' : 'week')
     return v === 'agenda' ? 'month' : v
   })
   const setView = (v: View) => {
     setViewRaw(v)
-    store('cal-view', v)
+    setPref('cal-view', v)
   }
   const [cursor, setCursor] = useState(initialDate ?? todayISO())
-  const [hourPx, setHourPxRaw] = useState<number>(() => stored<number>('cal-hour-px', window.matchMedia('(max-width: 720px)').matches ? 60 : 52))
+  const [hourPx, setHourPxRaw] = useState<number>(() => getPref<number>('cal-hour-px', window.matchMedia('(max-width: 720px)').matches ? 60 : 52))
   const setHourPx = (v: number) => {
     const c = Math.max(MIN_PX, Math.min(MAX_PX, Math.round(v)))
     setHourPxRaw(c)
-    store('cal-hour-px', c)
+    setPref('cal-hour-px', c)
   }
   const [layers, setLayersRaw] = useState<Layers>(() => {
     try {
-      return { kurum: true, ozel: true, diger: true, ...JSON.parse(localStorage.getItem('cal-layers') ?? '{}') }
+      return getPrefJson<Layers>('cal-layers', { kurum: true, ozel: true, diger: true })
     } catch {
       return { kurum: true, ozel: true, diger: true }
     }
   })
   const setLayers = (l: Layers) => {
     setLayersRaw(l)
-    store('cal-layers', JSON.stringify(l))
+    setPrefJson('cal-layers', l)
   }
   // Sağ panel: varsayılan açık; odaklanmak için gizlenebilir (tercih bu cihazda saklanır)
-  const [sideOpen, setSideOpen] = useState(() => stored<string>('cal-side', '1') !== '0')
+  const [sideOpen, setSideOpen] = useState(() => getPref<string>('cal-side', '1') !== '0')
   const toggleSide = (v: boolean) => {
     setSideOpen(v)
-    store('cal-side', v ? '1' : '0')
+    setPref('cal-side', v ? '1' : '0')
   }
   const [monthSel, setMonthSel] = useState<string | null>(null)
   // Ay görünümünde seçili gün: seçim yoksa (ya da başka aydaysa) bugün / ayın ilk günü

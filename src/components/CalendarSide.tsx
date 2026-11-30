@@ -1,20 +1,15 @@
 import { useState } from 'react'
 import { PanelRightClose, BarChart3, BookOpen, CalendarPlus, CheckSquare, Circle, CircleCheck, FileText, GraduationCap, ListTodo, UserRound, Zap } from 'lucide-react'
 import type { OpenEvent } from '../App'
-import type { CalEvent, Memo } from '../lib/types'
-import { eventColor, subSuffix, useData } from '../lib/store'
+import type { Memo } from '../lib/types'
+import { eventColor, useData, lessonName } from '../lib/store'
 import { TR_DAYS, TR_DAYS_SHORT, TR_MONTHS, addDays, fromISO, startOfWeek, toMinutes, todayISO, weekdayIndex, nowHM } from '../lib/date'
 import { happened, isOff } from '../lib/status'
 import { uid } from '../lib/util'
 import Landscape from './Landscape'
 import { useScene } from '../lib/useScene'
 import { quoteOfDay } from './HomeBoxes'
-import { MemoEditor } from './TodayPage'
-
-const nameOf = (d: ReturnType<typeof useData>, e: CalEvent) =>
-  e.kind === 'kurum' && e.groupCode ? ((d.groups[e.groupCode]?.name || e.groupCode) + subSuffix(e, d.groups[e.groupCode]?.name || e.groupCode))
-  : e.kind === 'ozel' && e.studentId ? d.students.find((s) => s.id === e.studentId)?.name ?? e.title
-  : e.title
+import { MemoEditor } from './HomeExtras'
 
 /** Takvimin sağ paneli: tarih kartı, bugünkü dersler, haftalık özet ve yoğunluk, hızlı işlemler */
 export default function CalendarSide({ cursor, openEvent, onNew, onNewTask, onAddExam, onPickDay, goTasks, onClose }: {
@@ -61,7 +56,7 @@ export default function CalendarSide({ cursor, openEvent, onNew, onNewTask, onAd
                 <li key={e.id} style={{ ['--ev' as string]: eventColor(data, e) }}>
                   <button onClick={() => openEvent(e)}>
                     <span className="csl-ico"><I size={18} /></span>
-                    <span className="grow"><b>{nameOf(data, e)}</b><small>{e.start} – {e.end}</small></span>
+                    <span className="grow"><b>{lessonName(data, e)}</b><small>{e.start} – {e.end}</small></span>
                     {done ? <CircleCheck size={20} className="csl-done" aria-label="Yapıldı" /> : <Circle size={20} className="csl-open" aria-label="Bekliyor" />}
                   </button>
                 </li>

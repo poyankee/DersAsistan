@@ -1,11 +1,8 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { BarChart3, BookOpen, NotebookPen, PanelLeftClose, PanelLeftOpen, CalendarDays, CalendarPlus, GraduationCap, Home, LayoutGrid, ListTodo, Plus, School, Search, Settings, UserRound, Users, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import CalendarPage from './components/CalendarPage'
-import PeoplePage, { type PeopleView } from './components/PeoplePage'
+import type { PeopleView } from './components/PeoplePage'
 import TodayPage from './components/TodayPage'
-import TasksPage from './components/TasksPage'
-import LessonBookPage from './components/LessonBookPage'
 import { pendingLogs } from './lib/lessonLog'
 import EventModal from './components/EventModal'
 import EventPeek from './components/EventPeek'
@@ -23,6 +20,7 @@ import SearchModal from './components/SearchModal'
 import LockScreen from './components/LockScreen'
 import Intro from './components/Intro'
 import { requestIntent } from './lib/intents'
+import { getPref, setPref, setPrefJson } from './lib/prefs'
 import { showToast } from './lib/toast'
 import { fromMinutes, nowHM, toMinutes, todayISO } from './lib/date'
 import { onAppAction, setBackHandler, setSystemBars } from './lib/native'
@@ -30,9 +28,14 @@ import { syncSoon } from './lib/syncManager'
 import SyncBadge from './components/SyncBadge'
 import { syncNotifications } from './lib/notify'
 import { NAV_LABEL, NAV_PARENT, navOrder, type NavTab } from './lib/nav'
-import PaymentsPage, { type PayTab } from './components/PaymentsPage'
+import type { PayTab } from './components/PaymentsPage'
 
-// Raporlar ve Ayarlar yalnızca açıldıklarında yüklenir
+// Açılışta yalnızca Bugün yüklenir; diğer sayfalar ilk açıldıklarında ayrı parçalar olarak gelir
+const CalendarPage = lazy(() => import('./components/CalendarPage'))
+const PeoplePage = lazy(() => import('./components/PeoplePage'))
+const TasksPage = lazy(() => import('./components/TasksPage'))
+const LessonBookPage = lazy(() => import('./components/LessonBookPage'))
+const PaymentsPage = lazy(() => import('./components/PaymentsPage'))
 const SummaryPage = lazy(() => import('./components/SummaryPage'))
 const SettingsPage = lazy(() => import('./components/SettingsPage'))
 
@@ -91,23 +94,22 @@ export default function App() {
     return () => clearTimeout(t)
   }, [])
 
+  // Açılıştan kısa süre sonra diğer sayfaları arka planda hazırla (ilk geçişte bekleme olmasın)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void import('./components/CalendarPage')
+      void import('./components/TasksPage')
+      void import('./components/PeoplePage')
+      void import('./components/LessonBookPage')
+    }, 2500)
+    return () => clearTimeout(t)
+  }, [])
+
   // Kenar menüsü varsayılan olarak dar; tercih bu cihazda saklanır
-  const [rail, setRail] = useState(() => {
-    try {
-      return localStorage.getItem('side-wide') !== '1'
-    } catch {
-      return true
-    }
-  })
+  const [rail, setRail] = useState(() => getPref<string>('side-wide', '0') !== '1')
   const toggleRail = () => {
-    setRail((r) => {
-      try {
-        localStorage.setItem('side-wide', r ? '1' : '0')
-      } catch {
-        /* önemsiz */
-      }
-      return !r
-    })
+    setPref('side-wide', rail ? '1' : '0')
+    setRail(!rail)
   }
 
   // Tema ve yazı boyutu
@@ -135,11 +137,7 @@ export default function App() {
     })
     // Açılış ekranı bir sonraki açılışta bu temanın renkleriyle çizilsin
     const a = scene ?? accentOf(data.settings.accent)
-    try {
-      localStorage.setItem('da-splash', JSON.stringify({ h: a.h, s: a.s, l: a.l, dark: theme === 'dark' ? true : theme === 'light' ? false : 'auto' }))
-    } catch {
-      /* önemsiz */
-    }
+    setPrefJson('da-splash', { h: a.h, s: a.s, l: a.l, dark: theme === 'dark' ? true : theme === 'light' ? false : 'auto' })
   }, [data.settings.theme, data.settings.fontScale, data.settings.accent, scene])
 
   // Uygulama kilidi: açılışta ve 1 dakikadan uzun arka planda kaldıktan sonra
@@ -285,6 +283,7 @@ export default function App() {
       <main className="content">
         <div key={tab} className="page-anim">
         {tab === 'bugun' && <TodayPage openEvent={openEvent} goCalendar={goCalendar} goSettings={() => go('ayarlar')} onSearch={() => setSearching(true)} openTask={setTask} goBills={() => goBills('gider')} goTasks={() => go('gorevler')} onNewEvent={newEvent} onNewTask={() => setTask(newTask())} goReports={() => go('ozet')} reminderCount={reminders.length} onReminders={() => setRemindOpen(true)} onOpenExam={setExam} onAddExam={() => setExam(newExam())} goBook={() => go('defter')} />}
+        <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
         {(tab === 'gorevler' || tab === 'kisisel') && <SubTabs value={tab} items={[['gorevler', 'Görevler'], ['kisisel', 'Kişisel']]} onChange={go} />}
         {(tab === 'ozel' || tab === 'siniflar') && !studentId && !classCode && !payPick && <SubTabs value={tab} items={[['ozel', 'Özel ders öğrencileri'], ['siniflar', 'Kurum sınıfları']]} onChange={go} />}
         {tab === 'gorevler' && <TasksPage onOpen={setTask} />}
@@ -321,7 +320,6 @@ export default function App() {
             onReminders={() => setRemindOpen(true)}
           />
         )}
-        <Suspense fallback={<p className="muted pad">Yükleniyor…</p>}>
           {tab === 'ozet' && <SummaryPage />}
           {tab === 'ayarlar' && <SettingsPage />}
         </Suspense>

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { BellOff, Check, CheckCheck, NotebookPen, RotateCcw, Search, X } from 'lucide-react'
 import type { OpenEvent } from '../App'
 import type { CalEvent } from '../lib/types'
-import { eventColor, saveEvents, saveGroup, saveStudent, savedToast, setData, subSuffix, useData } from '../lib/store'
+import { eventColor, saveEvents, saveGroup, saveStudent, savedToast, setData, useData, lessonName } from '../lib/store'
 import { TR_DAYS, addDays, formatDMY, nowHM, todayISO, weekdayIndex } from '../lib/date'
 import { happened, isOff } from '../lib/status'
 import { pendingLogs } from '../lib/lessonLog'
@@ -11,11 +11,6 @@ import PageArt from './PageArt'
 
 type Tab = 'bekleyen' | 'yazilan'
 type Kind = '' | 'ozel' | 'kurum'
-
-const nameOf = (d: ReturnType<typeof useData>, e: CalEvent) =>
-  e.kind === 'kurum' && e.groupCode ? (d.groups[e.groupCode]?.name || e.groupCode) + subSuffix(e, d.groups[e.groupCode]?.name || e.groupCode)
-  : e.kind === 'ozel' && e.studentId ? d.students.find((s) => s.id === e.studentId)?.name ?? e.title
-  : e.title
 
 const dayHead = (iso: string, today: string) =>
   iso === today ? 'Bugün' : iso === addDays(today, -1) ? 'Dün' : `${formatDMY(iso)} ${TR_DAYS[weekdayIndex(iso)]}`
@@ -43,7 +38,7 @@ export default function LessonBookPage({ openEvent }: { openEvent: OpenEvent }) 
     const ql = q.trim().toLocaleLowerCase('tr')
     return data.events
       .filter((e) => e.kind !== 'diger' && (e.topic || e.homework) && !isOff(e) && match(e))
-      .filter((e) => !ql || [e.topic, e.homework, nameOf(data, e)].some((x) => x?.toLocaleLowerCase('tr').includes(ql)))
+      .filter((e) => !ql || [e.topic, e.homework, lessonName(data, e)].some((x) => x?.toLocaleLowerCase('tr').includes(ql)))
       .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start))
   }, [data, kind, who, q]) // eslint-disable-line react-hooks/exhaustive-deps
   const [pShown, pMore] = useIncremental(pending, 40)
@@ -55,7 +50,7 @@ export default function LessonBookPage({ openEvent }: { openEvent: OpenEvent }) 
     for (const e of data.events) {
       if (e.kind === 'diger' || isOff(e) || !happened(e, today, now)) continue
       const k = whoKey(e)
-      if (k && (!kind || e.kind === kind)) m.set(k, e.studentId ? nameOf(data, e) : data.groups[e.groupCode!]?.name || e.groupCode!)
+      if (k && (!kind || e.kind === kind)) m.set(k, e.studentId ? lessonName(data, e) : data.groups[e.groupCode!]?.name || e.groupCode!)
     }
     return [...m].sort((a, b) => a[1].localeCompare(b[1], 'tr'))
   }, [data, kind, today, now])  
@@ -63,7 +58,7 @@ export default function LessonBookPage({ openEvent }: { openEvent: OpenEvent }) 
   const save = (e: CalEvent) => {
     const t = (text[e.id] ?? '').trim()
     saveEvents([{ ...e, status: 'done', topic: t || e.topic }])
-    savedToast(t ? `${nameOf(data, e)}: konu kaydedildi` : `${nameOf(data, e)} listeden kaldırıldı`)
+    savedToast(t ? `${lessonName(data, e)}: konu kaydedildi` : `${lessonName(data, e)} listeden kaldırıldı`)
     setText((x) => ({ ...x, [e.id]: '' }))
   }
   const mute = (e: CalEvent) => {
@@ -72,7 +67,7 @@ export default function LessonBookPage({ openEvent }: { openEvent: OpenEvent }) 
       const s = data.students.find((x) => x.id === e.studentId)
       if (s) saveStudent({ ...s, noLog: true })
     }
-    savedToast(`${nameOf(data, e).split(' · ')[0]} için artık konu sorulmayacak`)
+    savedToast(`${lessonName(data, e).split(' · ')[0]} için artık konu sorulmayacak`)
   }
   const doneAll = () => {
     if (!confirm(`Listedeki ${pending.length} ders konusuz "yapıldı" sayılıp listeden kaldırılsın mı?`)) return
@@ -139,7 +134,7 @@ export default function LessonBookPage({ openEvent }: { openEvent: OpenEvent }) 
                     <li key={e.id} style={{ ['--ev' as string]: eventColor(data, e) }}>
                       <button className="bl-name" onClick={() => openEvent(e)}>
                         <i />
-                        <b>{nameOf(data, e)}</b>
+                        <b>{lessonName(data, e)}</b>
                         <small>{e.start}–{e.end}</small>
                       </button>
                       <div className="bl-input">
@@ -148,7 +143,7 @@ export default function LessonBookPage({ openEvent }: { openEvent: OpenEvent }) 
                           onChange={(ev) => setText((x) => ({ ...x, [e.id]: ev.target.value }))}
                           onKeyDown={(ev) => ev.key === 'Enter' && (text[e.id] ?? '').trim() && save(e)}
                           placeholder="Ne işlendi?"
-                          aria-label={`${nameOf(data, e)} dersinde işlenen konu`}
+                          aria-label={`${lessonName(data, e)} dersinde işlenen konu`}
                         />
                         <button className="bl-btn ok" disabled={!(text[e.id] ?? '').trim()} onClick={() => save(e)} aria-label="Konuyu kaydet" title="Kaydet"><Check size={16} /></button>
                         <button className="bl-btn" onClick={() => save(e)} aria-label="Gerek yok, listeden kaldır" title="Gerek yok (listeden kaldır)"><X size={16} /></button>
@@ -174,7 +169,7 @@ export default function LessonBookPage({ openEvent }: { openEvent: OpenEvent }) 
                   {g.items.map((e) => (
                     <li key={e.id} style={{ ['--ev' as string]: eventColor(data, e) }}>
                       <button className="bl-row" onClick={() => openEvent(e)}>
-                        <span className="bl-name"><i /><b>{nameOf(data, e)}</b><small>{e.start}–{e.end}</small></span>
+                        <span className="bl-name"><i /><b>{lessonName(data, e)}</b><small>{e.start}–{e.end}</small></span>
                         {e.topic && <span className="bl-topic pre">{e.topic}</span>}
                         {e.homework && <small className="bl-hw">Ödev: {e.homework}</small>}
                       </button>

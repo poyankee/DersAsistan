@@ -147,7 +147,6 @@
 .toast button:hover { background: rgba(255,255,255,.08); }
 .toast button.x { color: #94a3b8; font-weight: 400; }
 
-
 /* Menü sayfasının alt sekmeleri */
 .subnav { display: flex; gap: 6px; max-width: 1120px; margin: 0 auto; padding: 18px 32px 0; position: relative; z-index: 2; }
 .subnav button { border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--text-2); border-radius: 999px; padding: 7px 16px; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
@@ -155,3 +154,4 @@
 .subnav + .page, .subnav + .people > .page { padding-top: 14px; }
 @media (max-width: 1100px) { .subnav { padding: 16px 22px 0; } }
 @media (max-width: 720px) { .subnav { padding: 12px 14px 0; overflow-x: auto; } .subnav button { white-space: nowrap; } }
+.page-loading { min-height: 60vh; }

@@ -105,8 +105,6 @@
 [data-scene] .sidebar .side-nav button.active .nav-badge { background: var(--sc-side2); color: #fff; }
 
 /* Açık / koyu düğmesi (kenar çubuğunun altında) */
-.theme-toggle { display: inline-flex; align-self: flex-start; margin: 2px 8px 4px; padding: 4px; gap: 2px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
-.theme-toggle button { width: 38px; height: 32px; border: 0; border-radius: 999px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: background .2s, color .2s; }
 .theme-toggle button.on { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-sm); }
 [data-scene] .sidebar .theme-toggle { background: rgba(0, 0, 0, .25); border-color: rgba(255, 255, 255, .14); }
 [data-scene] .sidebar .theme-toggle button { color: rgba(255, 255, 255, .8); }
@@ -148,10 +146,10 @@
 .scene-card .auto-thumb { height: 74px; display: grid; grid-template-columns: repeat(4, 1fr); }
 
 /* Ayarlardaki önizlemeler her zaman gündüz hâlini gösterir (Gece hariç) */
-.scene-card .landscape .ls-night { display: none !important; }
-.scene-card .landscape .ls-day { display: inline !important; }
-.scene-card[data-scene="gece"] .landscape .ls-night { display: inline !important; }
-.scene-card[data-scene="gece"] .landscape .ls-day { display: none !important; }
+:root .scene-card .landscape .ls-night { display: none; }
+:root .scene-card .landscape .ls-day { display: inline; }
+:root .scene-card[data-scene="gece"] .landscape .ls-night { display: inline; }
+:root .scene-card[data-scene="gece"] .landscape .ls-day { display: none; }
 
 /* Kenar çubuğu manzarası yazıların okunması için biraz koyulaştırılır */
 [data-scene] .sidebar .side-scene .landscape { filter: brightness(.8) saturate(1.05); }

@@ -37,10 +37,6 @@
   .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
   .page { padding: 16px 14px 100px; }
   .page-head h2 { font-size: 22px; }
-  .today-head h1 { font-size: 22px; }
-  .hero-title { font-size: 22px; }
-  .hero-card { padding: 18px 20px; border-radius: 20px; }
-  .today-cols { grid-template-columns: 1fr; }
   .surface, .panel { padding: 14px 16px; }
   .toolbar { padding: 10px 12px 8px; gap: 4px; }
   .period { font-size: 16px; flex-basis: 100%; order: 10; margin: 6px 2px 0; }
@@ -52,7 +48,6 @@
   .modal-foot { border-radius: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   .modal-head::before { content: ''; position: absolute; left: 50%; margin-left: -20px; top: 8px; width: 40px; height: 4px; border-radius: 4px; background: var(--line-strong); }
   .modal-head { position: relative; padding-top: 22px; }
-  .ag-topic { padding-left: 0; }
   .monthgrid { grid-auto-rows: minmax(68px, 1fr); }
   .mg-ev { font-size: 10px; padding: 1px 3px; }
 
@@ -82,7 +77,6 @@
   .only-mobile { display: inline-flex !important; }
   .fab { bottom: calc(92px + env(safe-area-inset-bottom)); right: 18px; }
 }
-
 
 @media print {
   body.print-report > *:not(.modal-backdrop) { display: none !important; }

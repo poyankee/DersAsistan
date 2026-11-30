@@ -204,7 +204,6 @@ export function CostReport() {
   const [range, setRange] = useState<'ay' | 'yil'>('ay')
   const ym = month.slice(0, 7)
   const cur = data.settings.currency
-  const rate = 0 as number
   const m = (v: number) => money(Math.round(v), cur)
   const inRange = (date: string) => (range === 'ay' ? date.slice(0, 7) === ym : date.slice(0, 4) === ym.slice(0, 4))
 
@@ -223,8 +222,8 @@ export function CostReport() {
     const kurumHours = kurumEv.reduce((a, e) => a + (e.hours ?? 1), 0)
     const kurumIds = new Set(data.bills.filter((b) => b.kind === 'gelir' && b.source === 'kurum').map((b) => b.id))
     const kurumPaid = data.billPayments.filter((p) => kurumIds.has(p.billId) && (range === 'ay' ? p.month === ym : p.month.slice(0, 4) === ym.slice(0, 4))).reduce((a, p) => a + p.amount, 0)
-    const kurumIncome = kurumPaid || kurumHours * rate
-    return { rows, kurumHours, kurumIncome, kurumEstimated: !kurumPaid && !!rate }
+    const kurumIncome = kurumPaid
+    return { rows, kurumHours, kurumIncome }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, ym, range, today])
 
@@ -256,7 +255,7 @@ export function CostReport() {
       </div>
       <div className="kpis">
         <div className="kpi"><span>Özel ders · saat başı net</span><b className="ok">{m(ozelPerHour)}</b><small className="muted">{tot.lessons} ders · {fmtH(tot.hours)} saat · masraf {m(tot.cost)}</small></div>
-        <div className="kpi"><span>Kurum · saat başı</span><b>{kurumPerHour ? m(kurumPerHour) : '—'}</b><small className="muted">{fmtH(r.kurumHours)} saat{r.kurumEstimated ? ' · saat ücretine göre' : ''}</small></div>
+        <div className="kpi"><span>Kurum · saat başı</span><b>{kurumPerHour ? m(kurumPerHour) : '—'}</b><small className="muted">{fmtH(r.kurumHours)} saat</small></div>
         <div className="kpi"><span>Toplam net kazanç</span><b>{m(tot.income - tot.cost + r.kurumIncome)}</b><small className="muted">özel ders net + kurum</small></div>
       </div>
       {r.rows.length === 0 ? <p className="muted">Bu dönemde yapılmış özel ders yok.</p> : (

@@ -8,27 +8,13 @@ import { showToast } from '../lib/toast'
 import { PALETTE, uid } from '../lib/util'
 import { newTask } from './TaskExamForms'
 import DateInput from './DateInput'
+import { getPref, setPref } from '../lib/prefs'
 import { useIncremental } from './ShowMore'
 
 type Filter = 'acik' | 'bugun' | 'tamam'
 export type TaskSort = 'yeni' | 'eski' | 'tarih' | 'az'
 
 const SORTS: [TaskSort, string][] = [['yeni', 'En yeni üstte'], ['eski', 'En eski üstte'], ['tarih', 'Son tarihe göre'], ['az', 'A → Z']]
-
-function pref<T extends string>(key: string, fallback: T): T {
-  try {
-    return (localStorage.getItem(key) as T) || fallback
-  } catch {
-    return fallback
-  }
-}
-function savePref(key: string, v: string) {
-  try {
-    localStorage.setItem(key, v)
-  } catch {
-    /* tercih kaydedilemezse sorun değil */
-  }
-}
 
 /** Görevleri seçilen düzene göre sıralar; önemli olanlar her zaman üstte */
 export function sortTasks(list: Task[], sort: TaskSort): Task[] {
@@ -46,16 +32,16 @@ export default function TasksPage({ onOpen }: { onOpen: (t: Task) => void }) {
   const data = useData()
   const today = todayISO()
   const [filter, setFilter] = useState<Filter>('acik')
-  const [sort, setSortRaw] = useState<TaskSort>(() => pref('task-sort', 'yeni'))
+  const [sort, setSortRaw] = useState<TaskSort>(() => getPref<TaskSort>('task-sort', 'yeni'))
   // '' = tümü, '-' = kategorisiz, diğerleri kategori kimliği
-  const [cat, setCatRaw] = useState<string>(() => pref('task-cat', ''))
+  const [cat, setCatRaw] = useState<string>(() => getPref<string>('task-cat', ''))
   const setSort = (s: TaskSort) => {
     setSortRaw(s)
-    savePref('task-sort', s)
+    setPref('task-sort', s)
   }
   const setCat = (c: string) => {
     setCatRaw(c)
-    savePref('task-cat', c)
+    setPref('task-cat', c)
   }
   const activeCat = cat && cat !== '-' && !data.categories.some((c) => c.id === cat) ? '' : cat
 

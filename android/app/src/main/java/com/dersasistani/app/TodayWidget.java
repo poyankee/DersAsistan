@@ -107,12 +107,6 @@ public class TodayWidget extends AppWidgetProvider {
         return String.format(Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
     }
 
-    private static String inMinutes(int diff) {
-        if (diff < 60) return diff + " dk sonra";
-        int h = diff / 60, m = diff % 60;
-        return m == 0 ? h + " sa sonra" : h + " sa " + m + " dk sonra";
-    }
-
     private static PendingIntent link(Context context, int code, String uri) {
         Intent i = new Intent(context, MainActivity.class);
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

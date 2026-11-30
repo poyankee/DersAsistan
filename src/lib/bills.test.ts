@@ -64,10 +64,10 @@ describe('giren / çıkan', () => {
         { id: 'm', billId: 'maas', month: '2026-03', amount: 30000, paidOn: '2026-03-15' },
       ],
     }
-    expect(cashFlow(d, '2026-03', '2026-04-01')).toMatchObject({ ozel: 1500, gelir: 30000, kurum: 0, kurumEstimate: 0, income: 31500, out: 12000, net: 19500 })
+    expect(cashFlow(d, '2026-03')).toMatchObject({ ozel: 1500, gelir: 30000, kurum: 0, income: 31500, out: 12000, net: 19500 })
     // Kurumdan iki ödeme (5'i ve 15'i) işaretlenince tahmin kalkar
     const withKurum = { ...d, billPayments: [...d.billPayments, { id: 'k1', billId: 'kurum', month: '2026-03', amount: 300, paidOn: '2026-03-05' }, { id: 'k2', billId: 'kurum', month: '2026-03', amount: 150, paidOn: '2026-03-15' }] }
-    expect(cashFlow(withKurum, '2026-03', '2026-04-01')).toMatchObject({ gelir: 30450, kurum: 450, kurumEstimate: 0, income: 31950 })
+    expect(cashFlow(withKurum, '2026-03')).toMatchObject({ gelir: 30450, kurum: 450, income: 31950 })
   })
 })
 

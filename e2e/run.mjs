@@ -689,6 +689,7 @@ test('Ders Defteri sayfası: konu yazma, gerek yok, sınıf için sorma; öğren
   await page.reload()
   await nav('Ders Defteri')
   const list = page.locator('.book-list')
+  await page.locator('.book-list li').first().waitFor()
   assert.equal(await page.locator('.book-list li').count(), 4)
   // Konu yaz
   await page.locator('.book-list li', { hasText: 'Gül' }).locator('input').fill('Kesirler')

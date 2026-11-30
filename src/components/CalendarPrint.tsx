@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, FileDown, X } from 'lucide-react'
-import type { AppData, CalEvent } from '../lib/types'
-import { eventColor, subSuffix, useData } from '../lib/store'
+import type { CalEvent } from '../lib/types'
+import { eventColor, useData, lessonName } from '../lib/store'
 import { TR_DAYS, addDays, addMonths, formatDMY, fromISO, monthLabel, startOfMonth, startOfWeek } from '../lib/date'
 import { holidayMap } from '../lib/holidays'
 import { isOff } from '../lib/status'
@@ -10,11 +10,6 @@ import { eventsByDay } from '../lib/eventIndex'
 import { isNative, printPage } from '../lib/native'
 
 type Mode = 'hafta' | 'ay'
-
-const shortName = (d: AppData, e: CalEvent) =>
-  e.kind === 'kurum' && e.groupCode ? ((d.groups[e.groupCode]?.name || e.groupCode) + subSuffix(e, d.groups[e.groupCode]?.name || e.groupCode))
-  : e.kind === 'ozel' && e.studentId ? d.students.find((s) => s.id === e.studentId)?.name ?? e.title
-  : e.title
 
 /** Takvimin yazdırılabilir / PDF olarak kaydedilebilir hâli (haftalık ya da aylık, yatay A4) */
 export default function CalendarPrint({ date, initialMode, onClose }: { date: string; initialMode: Mode; onClose: () => void }) {
@@ -54,7 +49,7 @@ export default function CalendarPrint({ date, initialMode, onClose }: { date: st
   const evLine = (e: CalEvent) => (
     <div key={e.id} className={'pc-ev' + (isOff(e) ? ' off' : '')} style={{ ['--ev' as string]: eventColor(data, e) }}>
       {times && <span className="pc-t">{e.start}</span>}
-      <span className="pc-n">{shortName(data, e)}</span>
+      <span className="pc-n">{lessonName(data, e)}</span>
     </div>
   )
 

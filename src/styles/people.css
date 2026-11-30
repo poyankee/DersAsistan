@@ -45,7 +45,6 @@
 .promise-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .promise-list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
 .promise-list li.late { background: var(--warn-soft); }
-.pay-state { font-size: 11.5px; font-weight: 650; padding: 1px 8px; border-radius: 20px; }
 .pay-state.paid { background: var(--success-soft); color: var(--success); }
 .pay-state.partial { background: var(--warn-soft); color: var(--warn); }
 .pay-state.unpaid { background: var(--danger-soft); color: var(--danger); }
@@ -53,12 +52,11 @@
 .debtor-sub { display: block; font-size: 12px; font-weight: 400; }
 @media (max-width: 1100px) { .fin-kpis { grid-template-columns: repeat(2, 1fr); } }
 
-/* ============ v0.6: sade ödeme ============ */
+/* ============ Ödeme formu ============ */
 .fin-kpis.two { grid-template-columns: 1fr 1fr; }
 .fin-kpis.two .fin-kpi.total { justify-content: flex-start; }
 .fin-kpis.two .fin-kpi.total .fin-ico { background: rgba(255,255,255,.18); color: inherit; }
 .fin-banner .grow { display: flex; flex-direction: column; gap: 2px; }
-.pay-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
 .pay-dot.paid { background: var(--success); }
 .pay-dot.partial { background: var(--warn); }
 .pay-dot.unpaid { background: var(--danger); }
@@ -89,7 +87,6 @@
 }
 
 /* ============ Sınıflar ============ */
-.people-tabs { padding: 16px 32px 0; max-width: 1120px; margin: 0 auto; }
 .people-tabs + .page { padding-top: 14px; }
 .class-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .exam-pill { display: inline-flex; align-items: center; gap: 4px; background: #fee2e2; color: #b91c1c; border-radius: 20px; padding: 1px 8px; font-weight: 600; font-size: 12px; }
@@ -99,12 +96,10 @@
 .fee-table tr.changed td { background: var(--primary-soft); }
 .fee-table tbody tr { cursor: default; }
 @media (max-width: 720px) {
-  .people-tabs { padding: 12px 14px 0; }
   .people-tabs .seg button { font-size: 12.5px; }
   .peek-actions { grid-template-columns: repeat(3, 1fr); }
 
 }
-
 
 /* ============ Öğrenci özel alanları ============ */
 .custom-fields { margin-top: 14px; }

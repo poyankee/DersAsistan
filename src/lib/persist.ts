@@ -155,14 +155,9 @@ async function writeNative(data: Record<string, unknown>, widget: () => string, 
       /* yok say */
     }
   }
-  // 2) Widget için küçük özet
-  try {
-    const { Preferences } = await import('@capacitor/preferences')
-    await Preferences.set({ key: WIDGET_KEY, value: widget() })
-    refreshWidget()
-  } catch {
-    /* widget yoksa sorun değil */
-  }
+  // 2) Widget için küçük özet: kullanım sırasında en fazla dakikada bir; uygulamadan çıkınca hemen
+  widgetDirty = widget
+  if (Date.now() - lastWidgetAt > WIDGET_EVERY_MS) await flushWidget()
   // 3) ve 4) Günde bir kez tam kopya: sağlam kopya ve Belgeler klasörüne yedek
   if (lastSnapDay !== day || lastBackupDay !== day) {
     const json = JSON.stringify(data)
@@ -201,6 +196,32 @@ export function persistWebSnapshot(json: string, day: string) {
 }
 
 /** Android: veriyi kalıcı depoya yazar (art arda değişikliklerde tek yazma, yalnızca değişen koleksiyonlar) */
+const WIDGET_EVERY_MS = 60_000
+let lastWidgetAt = 0
+let widgetDirty: (() => string) | null = null
+
+/** Bekleyen widget özetini yazar ve widget'ları yeniler */
+export async function flushWidget() {
+  const w = widgetDirty
+  if (!w) return
+  widgetDirty = null
+  lastWidgetAt = Date.now()
+  try {
+    const { Preferences } = await import('@capacitor/preferences')
+    await Preferences.set({ key: WIDGET_KEY, value: w() })
+    refreshWidget()
+  } catch {
+    /* widget yoksa sorun değil */
+  }
+}
+
+// Uygulama arka plana geçince (ana ekrana dönünce) widget'lar güncel olsun
+if (isNative && typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) void flushWidget()
+  })
+}
+
 export function persistNative(data: object, widget: () => string, day: string) {
   pending = { data: data as Record<string, unknown>, widget, day }
   clearTimeout(timer)

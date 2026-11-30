@@ -1,6 +1,4 @@
 import type { AppData, Bill, BillPayment } from './types'
-import { happened } from './status'
-import { todayISO } from './date'
 
 export type BillState = 'paid' | 'partial' | 'late' | 'due'
 
@@ -124,9 +122,6 @@ export interface CashFlow {
   gelir: number
   /** Bunun kurumdan gelen kısmı */
   kurum: number
-  /** Kurum ödemesi işaretlenmediyse puantaja göre tahmin (ek ders saati × ücret); toplamlara katılmaz */
-  kurumEstimate: number
-  kurumHours: number
   income: number
   /** O ayın gider kalemleri için yapılan ödemeler */
   out: number
@@ -134,8 +129,7 @@ export interface CashFlow {
 }
 
 /** Aylık giren / çıkan: özel ders tahsilatı + Gelirlerim − Ödemelerim */
-export function cashFlow(d: AppData, month: string, today = todayISO()): CashFlow {
-  const rate = 0 as number
+export function cashFlow(d: AppData, month: string): CashFlow {
   let ozel = 0
   for (const p of d.payments) if (p.date.slice(0, 7) === month) ozel += p.amount
   const kindById = new Map(d.bills.map((b) => [b.id, b]))
@@ -150,11 +144,8 @@ export function cashFlow(d: AppData, month: string, today = todayISO()): CashFlo
       if (b.source === 'kurum') kurum += p.amount
     } else out += p.amount
   }
-  let kurumHours = 0
-  if (rate) for (const e of d.events) if (e.kind === 'kurum' && e.date.slice(0, 7) === month && happened(e, today)) kurumHours += e.hours ?? 1
-  const kurumEstimate = kurum === 0 ? kurumHours * rate : 0
   const income = ozel + gelir
-  return { month, ozel, gelir, kurum, kurumEstimate, kurumHours, income, out, net: income - out }
+  return { month, ozel, gelir, kurum, income, out, net: income - out }
 }
 
 /* ---------------- Kategoriler ---------------- */

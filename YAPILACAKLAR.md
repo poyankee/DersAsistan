@@ -1,10 +1,6 @@
 # Yapılacaklar
 
 ## Sıradaki adımlar
-- [ ] **Açılış (yükleme) ekranı yeniden tasarım — ayrıca ele alınacak**: her temaya özel açılış
-  (Gün batımı, Sonbahar, Orman, Kış, Çayır, Lavanta, Gece kendi renkleri ve manzarasıyla); şu anki sade
-  tasarım beğenilmedi. Android açılış ekranıyla uyum korunmalı (son çökmeden ders: açılışa dokunan
-  her değişiklik ayrıca dikkatle denenir).
 - [ ] F. Aylık harcama hedefi (kategoriye göre sınır, aşınca uyarı)
 - [ ] Ders Defteri'nden veliye WhatsApp mesajı (konu + ödev, tek dokunuş)
 - [ ] Sunucu ve kayıt sistemi (eşitleme sunucusu hazır, kurulum bekliyor)
@@ -125,6 +121,8 @@ Her sonucu elle girmek yorucu olacağı için girişi otomatikleştirecek seçen
 - v0.10 Android geri hareketi, görev kategorileri / sıralama / önemli işareti / alt adımlar / ekler,
   takvimde sade kutular, takvimin PDF çıktısı, arama kutusu; Ödemelerim hatırlatma, takvimde ödeme günleri,
   aylık giren / çıkan; yeni ana ekran widget'ı; kalıcı APK imzası
+- v0.23 Temaya özel açılış ekranı: her temanın göğü, manzarası ve hareketi (yaprak, kar, sis, yıldız);
+  yalnızca web tarafı (public/splash.js), Android açılışına dokunulmadı
 - v0.22 İptal nedenleri + rapor, sabah özeti bildirimi, widget'tan görev tamamlama ve derse gitme (yerel düzey 4),
   okunurluk düzeltmeleri (npm run contrast)
 - v0.21 Genel düzenleme: yeni logo ve tek açılış, widget simgeleri, 7 sayfalık menü, 6 kartlı ana sayfa, 3 sekmeli

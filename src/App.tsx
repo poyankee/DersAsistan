@@ -155,7 +155,7 @@ export default function App() {
     })
     // Açılış ekranı bir sonraki açılışta bu temanın renkleriyle çizilsin
     const a = scene ?? accentOf(data.settings.accent)
-    setPrefJson('da-splash', { h: a.h, s: a.s, l: a.l, dark: theme === 'dark' ? true : theme === 'light' ? false : 'auto' })
+    setPrefJson('da-splash', { scene: scene?.id ?? 'gunbatimi', h: a.h, s: a.s, l: a.l, dark: theme === 'dark' ? true : theme === 'light' ? false : 'auto' })
   }, [data.settings.theme, data.settings.fontScale, data.settings.accent, scene])
 
   // Uygulama kilidi: açılışta ve 1 dakikadan uzun arka planda kaldıktan sonra

@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.22'
+export const APP_VERSION = '0.23'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -12,6 +12,14 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
 export const NATIVE_LEVEL = 4
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.23',
+    items: [
+      'Yeni açılış ekranı: seçtiğiniz temanın göğü ve manzarasıyla açılır',
+      'Her temanın kendi hareketi: Sonbahar\'da düşen yapraklar, Kış\'ta kar, Orman\'da göl ve sis, Çayır\'da çiçekler, Lavanta\'da tarlalar, Gece\'de parlayan yıldızlar ve kayan yıldız',
+      'Koyu modda açılış da gece manzarasına döner',
+    ],
+  },
   {
     version: '0.22',
     items: [

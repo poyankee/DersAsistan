@@ -29,7 +29,7 @@ const seed = () => {
   d.students = [{ id: 's1', name: 'Gül', grade: '8', fee: 600, active: true, color: '#43a047', createdAt: 1 }, { id: 's2', name: 'Emir', grade: 'KPSS', fee: 600, active: true, color: '#e53935', createdAt: 1 }]
   d.events = [mk('a', '2026-11-16', '09:00', '10:00', 'kurum', { groupCode: '8-H', topic: 'Kesirler' }), mk('b', '2026-11-16', '15:00', '16:00', 'ozel', { studentId: 's1' }), mk('c', '2026-11-18', '17:00', '18:00', 'ozel', { studentId: 's2' })]
   d.tasks = [{ id: 't1', title: 'Proje teslimi', due: '2026-12-10', done: false, createdAt: 1 }]
-  d.settings.userName = 'Poyraz'
+  d.settings.userName = 'Ayşe'
   d.savedAt = Date.now() + 1e6
   localStorage.setItem('ders-asistan-v1', JSON.stringify(d))
 }

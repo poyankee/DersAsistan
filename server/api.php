@@ -1,32 +1,46 @@
 <?php
 /**
- * Ders Asistanı — eşitleme sunucusu
+ * Ders Asistanı — hesap ve eşitleme sunucusu
  *
- * Paylaşımlı hostingde çalışır (PHP 7.4+ ve PDO SQLite; çoğu hostingde hazır gelir).
- * Kurulum: docs/ESITLEME-KURULUM.md
+ * Paylaşımlı hostingde çalışır (PHP 8.3+ önerilir, PDO SQLite gerekir; çoğu hostingde hazır gelir).
+ * Kurulum: docs/ESITLEME-KURULUM.md · Güvenlik: docs/GUVENLIK.md
  *
- * Güvenlik özeti (ayrıntı: docs/GUVENLIK.md):
- * - Kayıtların içeriği cihazda parolanızdan türetilen anahtarla şifrelenir (AES-256-GCM); sunucu yalnızca
- *   şifreli veri görür. Parola sunucuya gitmez; giriş için ayrı türetilmiş bir değer gönderilir.
- * - İlk hesap yalnızca veri klasöründeki KURULUM-KODU.txt dosyasındaki kodla açılabilir.
- * - Hatalı girişler IP'ye ve toplamda sınırlanır; oturum anahtarları sunucuda yalnızca özet olarak tutulur.
+ * Uçtan uca şifreleme: verileri açan anahtar (veri anahtarı) cihazda rastgele üretilir ve sunucuya yalnızca
+ * parolanızla ve kurtarma anahtarınızla kilitlenmiş (şifreli) hâlde gelir. Parola ve kurtarma anahtarı sunucuya
+ * hiç gitmez; giriş için onlardan ayrıca türetilen doğrulama değerleri gönderilir ve burada bcrypt ile saklanır.
+ * Sunucuyu ya da hosting hesabını ele geçiren biri kayıtların içeriğini okuyamaz.
+ *
+ * Hesap açma: ilk hesap (yönetici) veri klasöründeki KURULUM-KODU.txt dosyasındaki kodla, sonraki hesaplar
+ * yöneticinin uygulamadan oluşturduğu tek kullanımlık davet kodlarıyla açılır.
  */
 
 declare(strict_types=1);
 
-const API_VERSION = 2;
-const MAX_BODY = 20 * 1024 * 1024;   // tek istekte en fazla 20 MB
-const MAX_RECORD = 2 * 1024 * 1024;  // tek kayıt en fazla 2 MB (şifreli)
-const MAX_CHANGES = 5000;            // tek istekte en fazla değişiklik
-const PULL_LIMIT = 2000;             // tek seferde gönderilen kayıt sayısı
-const FAIL_WINDOW = 900;             // 15 dk
-const FAIL_MAX_IP = 10;              // 15 dk'da bir IP'den en fazla hatalı deneme
-const FAIL_MAX_ALL = 50;             // 15 dk'da toplam en fazla hatalı deneme (IP değiştirerek denemeye karşı)
-const TOKEN_IDLE_DAYS = 180;         // 180 gün kullanılmayan oturum kapanır
-const CLOCK_SKEW_MS = 120000;        // cihaz saati en fazla 2 dk ileride kabul edilir
+const API_VERSION = 3;
+const MAX_BODY = 20 * 1024 * 1024;        // tek istekte en fazla 20 MB
+const MAX_RECORD = 2 * 1024 * 1024;       // tek kayıt en fazla 2 MB (şifreli)
+const MAX_USER_BYTES = 500 * 1024 * 1024; // hesap başına en fazla 500 MB
+const MAX_CHANGES = 5000;                 // tek istekte en fazla değişiklik
+const PULL_LIMIT = 2000;                  // tek seferde gönderilen kayıt sayısı
+const FAIL_WINDOW = 900;                  // 15 dk
+const FAIL_MAX_IP = 10;                   // 15 dk'da bir IP'den en fazla hatalı deneme
+const FAIL_MAX_USER = 20;                 // 15 dk'da bir hesaba en fazla hatalı deneme (IP değiştirerek denemeye karşı)
+const FAIL_MAX_ALL = 100;                 // 15 dk'da toplam en fazla hatalı deneme
+const TOKEN_IDLE_DAYS = 180;              // 180 gün kullanılmayan oturum kapanır
+const INVITE_DAYS = 7;                    // davet kodu geçerlilik süresi
+const CLOCK_SKEW_MS = 120000;             // cihaz saati en fazla 2 dk ileride kabul edilir
+const MIN_PHP = 80300;                    // bundan eski PHP'de uygulama "sunucu güncel değil" uyarısı gösterir
+const B64 = '/^[A-Za-z0-9+\/]+={0,2}$/';
+const HEX64 = '/^[0-9a-f]{64}$/';
+const KDF_RE = '/^pbkdf2-sha256-\d{6,7}$/';
 
-// Veri klasörü: mümkünse web kökünün dışına alın (ayarlar.php içinde $DATA_DIR ile)
-$DATA_DIR = __DIR__ . '/veri';
+umask(0077);
+@ini_set('display_errors', '0');
+@ini_set('expose_php', '0');
+
+// Veri klasörü: ayarlar.php'de $DATA_DIR verilmezse, mümkünse hosting ev klasöründe (web kökünün DIŞINDA) bir klasör seçilir ve
+// seçim kalıcı olarak kaydedilir (veri-yolu.php). Olmazsa bu klasördeki "veri" kullanılır (web'den kapalı).
+$DATA_DIR = null;
 // Uygulama (Android) ve isteğe bağlı web sürümü için izinli kaynaklar
 $ALLOWED_ORIGINS = ['https://localhost', 'capacitor://localhost'];
 if (is_file(__DIR__ . '/ayarlar.php')) {
@@ -37,13 +51,15 @@ if (is_file(__DIR__ . '/ayarlar.php')) {
 
 function security_headers(): void
 {
+    header_remove('X-Powered-By');
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
     header('Referrer-Policy: no-referrer');
     header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+    header('Cross-Origin-Resource-Policy: same-origin');
+    header('X-Robots-Tag: noindex, nofollow');
     header('Cache-Control: no-store');
     if (is_https()) header('Strict-Transport-Security: max-age=31536000');
-    header_remove('X-Powered-By');
 }
 
 function is_https(): bool
@@ -92,13 +108,41 @@ function protect_dir(string $dir): void
     if (!is_file("$dir/index.html")) @file_put_contents("$dir/index.html", '');
 }
 
+/** Veri klasörünü belirler: ayar > daha önce seçilen > web kökü dışı > yerel "veri" */
+function data_dir(?string $configured): string
+{
+    if ($configured) return rtrim($configured, '/');
+    $pointer = __DIR__ . '/veri-yolu.php';
+    if (is_file($pointer)) {
+        $p = include $pointer;
+        if (is_string($p) && $p !== '') return $p;
+    }
+    $choice = __DIR__ . '/veri';
+    // Hosting hesabının ev klasörü (cPanel/DirectAdmin/gcPanel'de web'e hiç açılmaz)
+    $home = (string)(getenv('HOME') ?: '');
+    if ($home === '' && function_exists('posix_getpwuid') && function_exists('posix_geteuid')) {
+        $home = (string)(posix_getpwuid(posix_geteuid())['dir'] ?? '');
+    }
+    $root = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? '')) ?: __DIR__;
+    if ($home !== '' && $home !== '/' && @is_dir($home)) {
+        $outside = rtrim($home, '/') . '/ders-asistani-veri';
+        // Web kökünün içinde olmamalı ve yazılabilir olmalı
+        if (strpos($outside . '/', rtrim($root, '/') . '/') !== 0 && strpos($outside . '/', __DIR__ . '/') !== 0
+            && (@is_dir($outside) || @mkdir($outside, 0700, true)) && @is_writable($outside)) {
+            $choice = $outside;
+        }
+    }
+    @file_put_contents($pointer, "<?php\n// Otomatik oluşturuldu: verilerin bulunduğu klasör. Silmeyin, değiştirmeyin.\nreturn " . var_export($choice, true) . ";\n");
+    return $choice;
+}
+
 function db(string $dir): PDO
 {
     if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
         fail(500, 'Veri klasörü oluşturulamadı: klasöre yazma izni verin (755).');
     }
     protect_dir($dir);
-    if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+    if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
         fail(500, 'Hostingde PDO SQLite eklentisi yok. Panelden PHP eklentilerinde pdo_sqlite\'ı açın.');
     }
     // Dosya adı tahmin edilemez: .htaccess'i dikkate almayan sunucularda da indirilemesin
@@ -108,14 +152,21 @@ function db(string $dir): PDO
     @chmod($file, 0600);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
     $pdo->exec('PRAGMA journal_mode = WAL');
     $pdo->exec('PRAGMA busy_timeout = 5000');
+    $pdo->exec('PRAGMA secure_delete = ON');   // silinen veri dosyada üzerine yazılır
+    $pdo->exec('PRAGMA trusted_schema = OFF');
     $pdo->exec('CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE,
         salt TEXT NOT NULL,
         kdf TEXT NOT NULL,
         auth TEXT NOT NULL,
+        wrap TEXT NOT NULL,
+        rauth TEXT NOT NULL,
+        rwrap TEXT NOT NULL,
+        admin INTEGER NOT NULL DEFAULT 0,
         rev INTEGER NOT NULL DEFAULT 0,
         created INTEGER NOT NULL
     )');
@@ -137,7 +188,8 @@ function db(string $dir): PDO
         PRIMARY KEY (user_id, coll, id)
     )');
     $pdo->exec('CREATE INDEX IF NOT EXISTS records_rev ON records (user_id, rev)');
-    $pdo->exec('CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS invites (hash TEXT PRIMARY KEY, created_by INTEGER NOT NULL, expires INTEGER NOT NULL)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, name TEXT NOT NULL DEFAULT \'\', at INTEGER NOT NULL)');
     $pdo->exec('CREATE TABLE IF NOT EXISTS secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
     return $pdo;
 }
@@ -147,8 +199,7 @@ function server_secret(PDO $pdo): string
 {
     $v = $pdo->query("SELECT value FROM secrets WHERE name = 'main'")->fetchColumn();
     if ($v === false) {
-        $v = bin2hex(random_bytes(32));
-        $pdo->prepare("INSERT OR IGNORE INTO secrets (name, value) VALUES ('main', ?)")->execute([$v]);
+        $pdo->prepare("INSERT OR IGNORE INTO secrets (name, value) VALUES ('main', ?)")->execute([bin2hex(random_bytes(32))]);
         $v = $pdo->query("SELECT value FROM secrets WHERE name = 'main'")->fetchColumn();
     }
     return (string)$v;
@@ -159,29 +210,43 @@ function has_account(PDO $pdo): bool
     return (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0;
 }
 
+function random_code(int $len): string
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $code = '';
+    for ($i = 0; $i < $len; $i++) $code .= $alphabet[random_int(0, 31)];
+    return $code;
+}
+
+function norm_code($v): string
+{
+    return is_string($v) ? strtoupper((string)preg_replace('/[\s-]+/', '', $v)) : '';
+}
+
 /** Hesap yokken kurulum kodu dosyası oluşturur; kodu yalnızca hosting paneline erişebilen kişi görebilir */
 function setup_code(string $dir): string
 {
     $f = "$dir/KURULUM-KODU.txt";
     if (!is_file($f)) {
-        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        $code = '';
-        for ($i = 0; $i < 10; $i++) $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
-        @file_put_contents($f, "Ders Asistanı kurulum kodu (uygulamada ilk hesabı oluştururken girin):\n\n$code\n\nHesap oluşturulunca bu dosya kendiliğinden silinir.\n");
+        $code = random_code(12);
+        @file_put_contents($f, "Ders Asistanı kurulum kodu (uygulamada ilk hesabı oluştururken \"Davet / kurulum kodu\" alanına girin):\n\n$code\n\nHesap oluşturulunca bu dosya kendiliğinden silinir.\n");
         @chmod($f, 0600);
     }
     $txt = (string)@file_get_contents($f);
-    return preg_match('/\n([A-Z2-9]{10})\n/', $txt, $m) ? $m[1] : '';
+    return preg_match('/\n([A-Z2-9]{12})\n/', $txt, $m) ? $m[1] : '';
 }
 
 function body(): array
 {
+    // Yalnızca JSON kabul edilir: PHP'nin form/dosya ayrıştırıcısı hiç devreye girmez
+    $type = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
+    if (strpos($type, 'application/json') !== 0) fail(415, 'Geçersiz istek türü');
     $len = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
     if ($len > MAX_BODY) fail(413, 'İstek çok büyük');
     $raw = file_get_contents('php://input', false, null, 0, MAX_BODY + 1);
     if ($raw === false || strlen($raw) > MAX_BODY) fail(413, 'İstek çok büyük');
     if ($raw === '') return [];
-    $j = json_decode($raw, true, 32);
+    $j = json_decode($raw, true, 16);
     if (!is_array($j)) fail(400, 'Geçersiz istek');
     return $j;
 }
@@ -196,8 +261,27 @@ function str($v, int $max, string $name, string $pattern = ''): string
 function username($v): string
 {
     $name = mb_strtolower(trim(str($v, 100, 'user')), 'UTF-8');
-    if ($name === '' || preg_match('/[\x00-\x1f]/', $name)) fail(400, 'Geçersiz kullanıcı adı');
+    if ($name === '' || mb_strlen($name, 'UTF-8') > 40 || preg_match('/[\x00-\x1f\x7f<>"\'\\\\]/u', $name) || !mb_check_encoding($name, 'UTF-8')) {
+        fail(400, 'Geçersiz kullanıcı adı');
+    }
     return $name;
+}
+
+/** Hesap anahtarı alanları: tuz, KDF, doğrulama ve şifreli veri anahtarı */
+function key_fields(array $b, string $prefix = ''): array
+{
+    return [
+        'salt' => str($b[$prefix . 'salt'] ?? null, 64, 'salt', B64),
+        'kdf' => str($b[$prefix . 'kdf'] ?? null, 40, 'kdf', KDF_RE),
+        'auth' => str($b[$prefix . 'auth'] ?? null, 64, 'auth', HEX64),
+        'wrap' => str($b[$prefix . 'wrap'] ?? null, 200, 'wrap', B64),
+    ];
+}
+
+function device_name($v): string
+{
+    $d = is_string($v) ? trim((string)preg_replace('/[\x00-\x1f\x7f<>]/u', '', $v)) : '';
+    return mb_substr($d, 0, 40, 'UTF-8') ?: 'Cihaz';
 }
 
 function client_ip(): string
@@ -205,19 +289,55 @@ function client_ip(): string
     return (string)($_SERVER['REMOTE_ADDR'] ?? '?');
 }
 
-function blocked(PDO $pdo): bool
+function blocked(PDO $pdo, string $name = ''): bool
 {
     $pdo->prepare('DELETE FROM attempts WHERE at < ?')->execute([time() - FAIL_WINDOW]);
     $q = $pdo->prepare('SELECT COUNT(*) FROM attempts WHERE ip = ?');
     $q->execute([client_ip()]);
     if ((int)$q->fetchColumn() >= FAIL_MAX_IP) return true;
+    if ($name !== '') {
+        $q = $pdo->prepare('SELECT COUNT(*) FROM attempts WHERE name = ?');
+        $q->execute([$name]);
+        if ((int)$q->fetchColumn() >= FAIL_MAX_USER) return true;
+    }
     return (int)$pdo->query('SELECT COUNT(*) FROM attempts')->fetchColumn() >= FAIL_MAX_ALL;
 }
 
-function record_fail(PDO $pdo): void
+function guard(PDO $pdo, string $name = ''): void
 {
-    $pdo->prepare('INSERT INTO attempts (ip, at) VALUES (?, ?)')->execute([client_ip(), time()]);
+    if (blocked($pdo, $name)) fail(429, 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.');
+}
+
+function record_fail(PDO $pdo, string $name = ''): void
+{
+    $pdo->prepare('INSERT INTO attempts (ip, name, at) VALUES (?, ?, ?)')->execute([client_ip(), $name, time()]);
     usleep(random_int(200000, 400000)); // kaba kuvveti yavaşlat
+}
+
+/** Sabit süreli doğrulama: biçim yanlışsa ya da kullanıcı yoksa da bcrypt çalışır (zamanlamadan bilgi sızmaz) */
+function verify(string $given, ?string $hash): bool
+{
+    static $dummy = '$2y$10$mTG2pwEJOFAXkbKrBqwDh.GrkLq520yzD1DHVBdYBF4U/qX0MFoK2';
+    $wellFormed = preg_match(HEX64, $given) === 1;
+    $ok = password_verify($wellFormed ? $given : str_repeat('0', 64), $hash ?? $dummy);
+    return $ok && $wellFormed && $hash !== null;
+}
+
+function issue_token(PDO $pdo, int $userId, string $device): string
+{
+    $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    $pdo->prepare('DELETE FROM tokens WHERE last_seen < ?')->execute([time() - TOKEN_IDLE_DAYS * 86400]);
+    $pdo->prepare('INSERT INTO tokens (hash, user_id, device, created, last_seen) VALUES (?, ?, ?, ?, ?)')
+        ->execute([hash('sha256', $token), $userId, $device, time(), time()]);
+    return $token;
+}
+
+function find_user(PDO $pdo, string $name): ?array
+{
+    $q = $pdo->prepare('SELECT * FROM users WHERE name = ?');
+    $q->execute([$name]);
+    $u = $q->fetch();
+    return $u ?: null;
 }
 
 function auth_user(PDO $pdo): array
@@ -231,7 +351,7 @@ function auth_user(PDO $pdo): array
     // Bazı hostingler Authorization başlığını iletmez; yedek başlık
     if ($h === '') $h = $_SERVER['HTTP_X_DA_TOKEN'] ?? '';
     if (!preg_match('/^(?:Bearer\s+)?([A-Za-z0-9_-]{40,100})$/', trim((string)$h), $m)) fail(401, 'Oturum açılmamış');
-    $q = $pdo->prepare('SELECT t.user_id, t.device, t.hash, t.last_seen, u.rev FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.hash = ?');
+    $q = $pdo->prepare('SELECT t.user_id, t.device, t.hash, t.last_seen, u.rev, u.name, u.admin, u.auth FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.hash = ?');
     $q->execute([hash('sha256', $m[1])]);
     $row = $q->fetch();
     if (!$row || (int)$row['last_seen'] < time() - TOKEN_IDLE_DAYS * 86400) {
@@ -244,6 +364,16 @@ function auth_user(PDO $pdo): array
     return $row;
 }
 
+/** Hassas işlemlerde (parola / kurtarma anahtarı değiştirme) mevcut parola yeniden doğrulanır */
+function reauth(PDO $pdo, array $me, $given): void
+{
+    guard($pdo, $me['name']);
+    if (!verify(is_string($given) ? $given : '', $me['auth'])) {
+        record_fail($pdo, $me['name']);
+        fail(403, 'Mevcut parola yanlış');
+    }
+}
+
 /** Cihaz kimliği: oturum özetinin ilk 16 karakteri (oturum anahtarının kendisi değil) */
 function device_id(string $hash): string
 {
@@ -254,39 +384,58 @@ function device_id(string $hash): string
 
 security_headers();
 cors($ALLOWED_ORIGINS);
-$action = (string)($_GET['a'] ?? 'durum');
+$action = is_string($_GET['a'] ?? null) ? $_GET['a'] : 'durum';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if ($method !== 'GET' && $method !== 'POST') fail(405, 'İzin verilmeyen yöntem');
 if ($action !== 'durum' && $method !== 'POST') fail(405, 'Yalnızca POST');
 
 try {
+    $DATA_DIR = data_dir($DATA_DIR);
     $pdo = db($DATA_DIR);
 
     switch ($action) {
         case 'durum': {
             $setup = has_account($pdo);
             if (!$setup) setup_code($DATA_DIR);
-            respond(200, ['ok' => true, 'app' => 'ders-asistani', 'api' => API_VERSION, 'setup' => $setup, 'https' => is_https()]);
+            respond(200, ['ok' => true, 'app' => 'ders-asistani', 'api' => API_VERSION, 'setup' => $setup, 'https' => is_https(), 'guncel' => PHP_VERSION_ID >= MIN_PHP]);
         }
 
-        // İlk kurulum: hesap yoksa ve kurulum kodu doğruysa oluşturur (tek kullanıcılı)
-        case 'kurulum': {
+        // Hesap açma: ilk hesap kurulum koduyla (yönetici), sonrakiler davet koduyla
+        case 'kayit': {
             $b = body();
-            if (blocked($pdo)) fail(429, 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.');
-            if (has_account($pdo)) fail(409, 'Bu sunucuda zaten bir hesap var. Giriş yapın.');
-            $code = setup_code($DATA_DIR);
-            $given = strtoupper(preg_replace('/[\s-]+/', '', (string)($b['code'] ?? '')));
-            if ($code === '' || !hash_equals($code, $given)) {
-                record_fail($pdo);
-                fail(403, 'Kurulum kodu yanlış. Kod, hosting panelindeki Dosya Yöneticisi\'nde veri klasöründeki KURULUM-KODU.txt dosyasındadır.');
+            guard($pdo);
+            $code = norm_code($b['code'] ?? null);
+            $first = !has_account($pdo);
+            $inviteHash = null;
+            if ($first) {
+                $expected = setup_code($DATA_DIR);
+                if ($expected === '' || !hash_equals($expected, $code)) {
+                    record_fail($pdo);
+                    fail(403, 'Kurulum kodu yanlış. Kod, hosting panelindeki Dosya Yöneticisi\'nde veri klasöründeki KURULUM-KODU.txt dosyasındadır.');
+                }
+            } else {
+                $pdo->prepare('DELETE FROM invites WHERE expires < ?')->execute([time()]);
+                $inviteHash = hash('sha256', $code);
+                $q = $pdo->prepare('SELECT 1 FROM invites WHERE hash = ?');
+                $q->execute([$inviteHash]);
+                if ($code === '' || $q->fetchColumn() === false) {
+                    record_fail($pdo);
+                    fail(403, 'Davet kodu geçersiz ya da süresi dolmuş. Sunucu sahibinden yeni bir kod isteyin.');
+                }
             }
             $name = username($b['user'] ?? null);
-            $salt = str($b['salt'] ?? null, 100, 'salt', '/^[A-Za-z0-9+\/=]+$/');
-            $kdf = str($b['kdf'] ?? null, 60, 'kdf', '/^pbkdf2-sha256-\d{6,7}$/');
-            $auth = str($b['auth'] ?? null, 64, 'auth', '/^[0-9a-f]{64}$/');
-            $pdo->prepare('INSERT INTO users (name, salt, kdf, auth, created) VALUES (?, ?, ?, ?, ?)')
-                ->execute([$name, $salt, $kdf, password_hash($auth, PASSWORD_DEFAULT), time()]);
-            @unlink("$DATA_DIR/KURULUM-KODU.txt");
-            respond(200, ['ok' => true]);
+            $k = key_fields($b);
+            $r = ['auth' => str($b['rauth'] ?? null, 64, 'rauth', HEX64), 'wrap' => str($b['rwrap'] ?? null, 200, 'rwrap', B64)];
+            if (find_user($pdo, $name)) fail(409, 'Bu kullanıcı adı alınmış; başka bir ad seçin.');
+            $pdo->beginTransaction();
+            $pdo->prepare('INSERT INTO users (name, salt, kdf, auth, wrap, rauth, rwrap, admin, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$name, $k['salt'], $k['kdf'], password_hash($k['auth'], PASSWORD_DEFAULT), $k['wrap'], password_hash($r['auth'], PASSWORD_DEFAULT), $r['wrap'], $first ? 1 : 0, time()]);
+            $id = (int)$pdo->lastInsertId();
+            if ($inviteHash) $pdo->prepare('DELETE FROM invites WHERE hash = ?')->execute([$inviteHash]);
+            $token = issue_token($pdo, $id, device_name($b['device'] ?? null));
+            $pdo->commit();
+            if ($first) @unlink("$DATA_DIR/KURULUM-KODU.txt");
+            respond(200, ['ok' => true, 'token' => $token, 'admin' => $first]);
         }
 
         // Anahtar türetmek için tuz bilgisi. Bilinmeyen kullanıcı adına da tutarlı sahte bir tuz döner,
@@ -294,9 +443,7 @@ try {
         case 'on-giris': {
             $b = body();
             $name = username($b['user'] ?? null);
-            $q = $pdo->prepare('SELECT salt, kdf FROM users WHERE name = ?');
-            $q->execute([$name]);
-            $u = $q->fetch();
+            $u = find_user($pdo, $name);
             if (!$u) {
                 $fake = base64_encode(substr(hash_hmac('sha256', 'salt:' . $name, server_secret($pdo), true), 0, 16));
                 respond(200, ['ok' => true, 'salt' => $fake, 'kdf' => 'pbkdf2-sha256-600000']);
@@ -306,34 +453,97 @@ try {
 
         case 'giris': {
             $b = body();
-            if (blocked($pdo)) fail(429, 'Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin.');
             $name = username($b['user'] ?? null);
-            $auth = (string)($b['auth'] ?? '');
-            $device = mb_substr(preg_replace('/[\x00-\x1f<>]/', '', trim((string)($b['device'] ?? 'Cihaz'))), 0, 40, 'UTF-8') ?: 'Cihaz';
-            $q = $pdo->prepare('SELECT id, auth FROM users WHERE name = ?');
-            $q->execute([$name]);
-            $u = $q->fetch();
-            // Kullanıcı yoksa da aynı süre harcanır (zamanlama ile kullanıcı adı anlaşılmasın)
-            $ok = $u ? password_verify($auth, $u['auth']) : password_verify($auth, '$2y$10$mTG2pwEJOFAXkbKrBqwDh.GrkLq520yzD1DHVBdYBF4U/qX0MFoK2');
-            if (!$u || !$ok || !preg_match('/^[0-9a-f]{64}$/', $auth)) {
-                record_fail($pdo);
+            guard($pdo, $name);
+            $u = find_user($pdo, $name);
+            if (!verify(is_string($b['auth'] ?? null) ? $b['auth'] : '', $u['auth'] ?? null)) {
+                record_fail($pdo, $name);
                 fail(403, 'Kullanıcı adı ya da parola yanlış');
             }
             if (password_needs_rehash($u['auth'], PASSWORD_DEFAULT)) {
-                $pdo->prepare('UPDATE users SET auth = ? WHERE id = ?')->execute([password_hash($auth, PASSWORD_DEFAULT), $u['id']]);
+                $pdo->prepare('UPDATE users SET auth = ? WHERE id = ?')->execute([password_hash($b['auth'], PASSWORD_DEFAULT), $u['id']]);
             }
-            $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-            $pdo->prepare('DELETE FROM tokens WHERE last_seen < ?')->execute([time() - TOKEN_IDLE_DAYS * 86400]);
-            $pdo->prepare('INSERT INTO tokens (hash, user_id, device, created, last_seen) VALUES (?, ?, ?, ?, ?)')
-                ->execute([hash('sha256', $token), $u['id'], $device, time(), time()]);
-            respond(200, ['ok' => true, 'token' => $token]);
+            $token = issue_token($pdo, (int)$u['id'], device_name($b['device'] ?? null));
+            respond(200, ['ok' => true, 'token' => $token, 'wrap' => $u['wrap'], 'admin' => (bool)$u['admin']]);
+        }
+
+        // Parola unutuldu, 1. adım: kurtarma anahtarı doğruysa onunla kilitli veri anahtarı verilir
+        case 'kurtar-on': {
+            $b = body();
+            $name = username($b['user'] ?? null);
+            guard($pdo, $name);
+            $u = find_user($pdo, $name);
+            if (!verify(is_string($b['rauth'] ?? null) ? $b['rauth'] : '', $u['rauth'] ?? null)) {
+                record_fail($pdo, $name);
+                fail(403, 'Kullanıcı adı ya da kurtarma anahtarı yanlış');
+            }
+            respond(200, ['ok' => true, 'rwrap' => $u['rwrap']]);
+        }
+
+        // Parola unutuldu, 2. adım: yeni parola kaydedilir, tüm eski oturumlar kapanır
+        case 'kurtar': {
+            $b = body();
+            $name = username($b['user'] ?? null);
+            guard($pdo, $name);
+            $u = find_user($pdo, $name);
+            if (!verify(is_string($b['rauth'] ?? null) ? $b['rauth'] : '', $u['rauth'] ?? null)) {
+                record_fail($pdo, $name);
+                fail(403, 'Kullanıcı adı ya da kurtarma anahtarı yanlış');
+            }
+            $k = key_fields($b);
+            $pdo->beginTransaction();
+            $pdo->prepare('UPDATE users SET salt = ?, kdf = ?, auth = ?, wrap = ? WHERE id = ?')
+                ->execute([$k['salt'], $k['kdf'], password_hash($k['auth'], PASSWORD_DEFAULT), $k['wrap'], $u['id']]);
+            $pdo->prepare('DELETE FROM tokens WHERE user_id = ?')->execute([$u['id']]);
+            $token = issue_token($pdo, (int)$u['id'], device_name($b['device'] ?? null));
+            $pdo->commit();
+            respond(200, ['ok' => true, 'token' => $token, 'admin' => (bool)$u['admin']]);
+        }
+
+        // Parola değiştir (mevcut parola gerekir); diğer cihazların oturumu kapanır
+        case 'parola': {
+            $me = auth_user($pdo);
+            $b = body();
+            reauth($pdo, $me, $b['current'] ?? null);
+            $k = key_fields($b);
+            $pdo->beginTransaction();
+            $pdo->prepare('UPDATE users SET salt = ?, kdf = ?, auth = ?, wrap = ? WHERE id = ?')
+                ->execute([$k['salt'], $k['kdf'], password_hash($k['auth'], PASSWORD_DEFAULT), $k['wrap'], $me['user_id']]);
+            $q = $pdo->prepare('DELETE FROM tokens WHERE user_id = ? AND hash <> ?');
+            $q->execute([$me['user_id'], $me['hash']]);
+            $pdo->commit();
+            respond(200, ['ok' => true, 'closed' => $q->rowCount()]);
+        }
+
+        // Yeni kurtarma anahtarı (mevcut parola gerekir); eskisi geçersiz olur
+        case 'kurtarma-yenile': {
+            $me = auth_user($pdo);
+            $b = body();
+            reauth($pdo, $me, $b['current'] ?? null);
+            $rauth = str($b['rauth'] ?? null, 64, 'rauth', HEX64);
+            $rwrap = str($b['rwrap'] ?? null, 200, 'rwrap', B64);
+            $pdo->prepare('UPDATE users SET rauth = ?, rwrap = ? WHERE id = ?')->execute([password_hash($rauth, PASSWORD_DEFAULT), $rwrap, $me['user_id']]);
+            respond(200, ['ok' => true]);
+        }
+
+        // Yönetici: tek kullanımlık davet kodu (7 gün geçerli). Kod sunucuda yalnızca özet olarak tutulur.
+        case 'davet': {
+            $me = auth_user($pdo);
+            if (!(int)$me['admin']) fail(403, 'Davet kodunu yalnızca sunucu sahibi oluşturabilir');
+            $pdo->prepare('DELETE FROM invites WHERE expires < ?')->execute([time()]);
+            $n = (int)$pdo->query('SELECT COUNT(*) FROM invites')->fetchColumn();
+            if ($n >= 10) fail(429, 'Kullanılmamış çok fazla davet kodu var; birkaç gün sonra tekrar deneyin.');
+            $code = random_code(12);
+            $expires = time() + INVITE_DAYS * 86400;
+            $pdo->prepare('INSERT INTO invites (hash, created_by, expires) VALUES (?, ?, ?)')->execute([hash('sha256', $code), $me['user_id'], $expires]);
+            respond(200, ['ok' => true, 'code' => implode('-', str_split($code, 4)), 'expires' => $expires]);
         }
 
         // Sunucudaki değişiklikleri al: since'ten sonraki kayıtlar
         case 'al': {
             $me = auth_user($pdo);
             $b = body();
-            $since = max(0, (int)($b['since'] ?? 0));
+            $since = is_int($b['since'] ?? null) ? max(0, $b['since']) : 0;
             $q = $pdo->prepare('SELECT coll, id, data, updated, rev FROM records WHERE user_id = ? AND rev > ? ORDER BY rev LIMIT ' . PULL_LIMIT);
             $q->execute([$me['user_id'], $since]);
             $rows = $q->fetchAll();
@@ -352,12 +562,19 @@ try {
             $me = auth_user($pdo);
             $b = body();
             $changes = $b['changes'] ?? null;
-            if (!is_array($changes) || count($changes) > MAX_CHANGES) fail(400, 'Geçersiz değişiklik listesi');
+            if (!is_array($changes) || !array_is_list_compat($changes) || count($changes) > MAX_CHANGES) fail(400, 'Geçersiz değişiklik listesi');
             $nowMs = (int)(microtime(true) * 1000);
+            $incoming = 0;
+            foreach ($changes as $c) $incoming += is_array($c) && is_string($c['d'] ?? null) ? strlen($c['d']) : 0;
+            $q = $pdo->prepare('SELECT COALESCE(SUM(LENGTH(data)), 0) FROM records WHERE user_id = ?');
+            $q->execute([$me['user_id']]);
+            if ((int)$q->fetchColumn() + $incoming > MAX_USER_BYTES) fail(507, 'Hesabın sunucudaki alanı doldu');
             $pdo->beginTransaction();
             $q = $pdo->prepare('SELECT updated FROM records WHERE user_id = ? AND coll = ? AND id = ?');
             $up = $pdo->prepare('INSERT OR REPLACE INTO records (user_id, coll, id, data, updated, rev, device) VALUES (?, ?, ?, ?, ?, ?, ?)');
-            $rev = (int)$pdo->query('SELECT rev FROM users WHERE id = ' . (int)$me['user_id'])->fetchColumn();
+            $rq = $pdo->prepare('SELECT rev FROM users WHERE id = ?');
+            $rq->execute([$me['user_id']]);
+            $rev = (int)$rq->fetchColumn();
             $applied = 0;
             $skipped = 0;
             foreach ($changes as $c) {
@@ -365,9 +582,9 @@ try {
                 $coll = str($c['c'] ?? null, 20, 'c', '/^[A-Za-z]+$/');
                 $id = str($c['i'] ?? null, 300, 'i');
                 $data = $c['d'] ?? null;
-                if ($data !== null && (!is_string($data) || strlen($data) > MAX_RECORD || !preg_match('/^[A-Za-z0-9+\/=]+$/', $data))) fail(400, 'Geçersiz kayıt');
+                if ($data !== null && (!is_string($data) || strlen($data) > MAX_RECORD || !preg_match(B64, $data))) fail(400, 'Geçersiz kayıt');
                 // Saati ileride olan bir cihaz kayıtları "kilitleyemesin"
-                $u = min(max(0, (int)($c['u'] ?? 0)), $nowMs + CLOCK_SKEW_MS);
+                $u = min(max(0, is_int($c['u'] ?? null) ? $c['u'] : 0), $nowMs + CLOCK_SKEW_MS);
                 $q->execute([$me['user_id'], $coll, $id]);
                 $cur = $q->fetchColumn();
                 if ($cur !== false && (int)$cur > $u) {
@@ -387,7 +604,7 @@ try {
             $me = auth_user($pdo);
             $q = $pdo->prepare('SELECT hash, device, created, last_seen FROM tokens WHERE user_id = ? ORDER BY last_seen DESC');
             $q->execute([$me['user_id']]);
-            respond(200, ['ok' => true, 'devices' => array_map(function ($r) use ($me) {
+            respond(200, ['ok' => true, 'admin' => (bool)$me['admin'], 'devices' => array_map(function ($r) use ($me) {
                 return ['id' => device_id($r['hash']), 'device' => $r['device'], 'created' => (int)$r['created'], 'lastSeen' => (int)$r['last_seen'], 'current' => $r['hash'] === $me['hash']];
             }, $q->fetchAll())]);
         }
@@ -413,6 +630,16 @@ try {
     }
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
-    error_log('Ders Asistanı: ' . $e->getMessage());
+    error_log('Ders Asistanı: ' . get_class($e) . ' ' . $e->getMessage());
     fail(500, 'Sunucu hatası');
+}
+
+/** array_is_list (PHP 8.1+) yedeği */
+function array_is_list_compat(array $a): bool
+{
+    $i = 0;
+    foreach ($a as $k => $_) {
+        if ($k !== $i++) return false;
+    }
+    return true;
 }

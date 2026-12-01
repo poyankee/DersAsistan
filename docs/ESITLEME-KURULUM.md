@@ -1,71 +1,79 @@
-# Eşitleme sunucusu kurulumu (telefon ↔ tablet)
+# Hesap sunucusu kurulumu (telefon ↔ tablet)
 
-Bu kılavuz, Ders Asistanı'nı telefon ve tablette **aynı verilerle** kullanmak için kendi hostinginize
-küçük bir sunucu kurmayı anlatır. Kurulum bir kez yapılır, yaklaşık 15–20 dakika sürer.
+Bu kılavuz, Ders Asistanı'nı telefon ve tablette **aynı verilerle**, kullanıcı adı ve parolayla kullanmak için
+kendi hostinginize sunucu dosyasını kurmayı anlatır. Kurulum bir kez yapılır, yaklaşık 15 dakika sürer.
 
-> **Gizlilik:** Öğrenci adları, ödemeler, notlar… her şey telefonda/tablette **parolanızla şifrelenip**
-> öyle gönderilir. Hosting firması ve sunucu yalnızca anlamsız şifreli veri görür; parolanızın kendisi de
-> sunucuya hiç gitmez. Bu yüzden **parolayı unutmamanız** önemlidir (unutursanız sunucudaki kopya açılamaz;
-> cihazlardaki veriler yine durur).
+> **Uçtan uca şifreleme:** Öğrenci adları, ödemeler, notlar… her şey telefonda/tablette şifrelenip öyle gönderilir.
+> Verileri açan anahtar cihazda üretilir; sunucuya yalnızca **parolanızla ve kurtarma anahtarınızla kilitlenmiş**
+> hâli gider. Parolanız da kurtarma anahtarınız da sunucuya hiç gitmez. Hosting firması, sunucuya sızan biri, hatta
+> sunucu dosyalarını açan siz bile yalnızca anlamsız şifreli veri görürsünüz.
 
 ---
 
-## 1. Hosting ve alan adı alma
+## 1. Hosting ve alan adı
 
-En küçük **Linux paylaşımlı hosting** paketi yeterlidir (cPanel ya da Plesk paneli olan, Türkiye'deki
-herhangi bir hosting firması). Paket alırken şunlara bakın:
+En küçük **Linux paylaşımlı hosting** paketi yeterlidir. Paket alırken şunlara bakın:
 
 | Gerekli | Neden |
 |---|---|
-| **PHP 7.4 veya üzeri** (8.x önerilir) | Sunucu PHP ile yazıldı |
+| **PHP 8.3 ya da daha yeni** | Eski PHP sürümlerinde kapatılmamış açıklar var; uygulama eski sürümde uyarır |
 | **PDO SQLite** eklentisi | Veriler tek bir dosyada tutulur; ayrıca veritabanı kurmanız gerekmez |
 | **Ücretsiz SSL (Let's Encrypt)** | Bağlantı şifreli olsun diye (çoğu pakette tek tıkla açılır) |
 
-Alan adını (ör. `soyadim.com` ya da `.com.tr`) hosting firmasından paketle birlikte alabilirsiniz.
-Aynı hostingi ileride kişisel web siteniz için de kullanabilirsiniz; eşitleme sunucusu ayrı bir klasörde durur.
+## 2. Alt alan adı ve SSL
 
-## 2. SSL'i açın
-
-Hosting panelinde **SSL/TLS** ya da **Let's Encrypt** bölümünden alan adınız için ücretsiz sertifikayı etkinleştirin.
-Tarayıcıda `https://alanadiniz.com` açılabiliyorsa hazırdır.
+1. Hosting panelinde **Subdomain / Alt alan adı** bölümünden `api.alanadiniz.com` gibi bir alt alan adı oluşturun.
+   (Ana adres kişisel siteniz için boş kalır.)
+2. **SSL / Let's Encrypt** bölümünden hem alan adınız hem de alt alan adı için ücretsiz sertifikayı açın.
+3. **PHP Ayarları / Select PHP Version** bölümünden **PHP 8.3** (ya da daha yenisini) seçin, eklentilerde
+   `pdo_sqlite`'ın işaretli olduğuna bakın.
 
 ## 3. Sunucu dosyalarını yükleyin
 
-1. GitHub'daki son sürüm sayfasından **`ders-sunucu.zip`** dosyasını indirin
-   (<https://github.com/poyankee/DersAsistan/releases/latest>).
-2. Hosting panelinde **Dosya Yöneticisi**'ni açın, `public_html` içinde **`ders`** adında bir klasör oluşturun.
-3. `ders-sunucu.zip`'i bu klasöre yükleyin ve **Çıkart / Extract** deyin. Klasörde şunlar olmalı:
-   `api.php`, `index.html`, `.htaccess`, `ayarlar.ornek.php`.
-4. Tarayıcıda **`https://alanadiniz.com/ders/`** adresini açın.
-   **"Sunucu çalışıyor ✓ · hesap henüz kurulmadı"** yazısını görmelisiniz.
-5. Dosya Yöneticisi'nde `ders` klasörünü yenileyin: içinde **`veri`** klasörü oluşmuş olmalı. İçindeki
-   **`KURULUM-KODU.txt`** dosyasını açın ve 10 karakterlik **kurulum kodunu** not edin.
-   (Bu kod yalnızca hosting panelinize girebilen kişi tarafından görülebilir; böylece sunucuyu sizden önce bulan biri
-   hesabı açamaz. Hesap oluşturulunca dosya kendiliğinden silinir.)
+1. **`ders-sunucu.zip`** dosyasını indirin (son sürüm sayfasından).
+2. Dosya Yöneticisi'nde alt alan adının klasörünü açın (ör. `public_html/api` ya da `domains/…/api`), zip'i yükleyip
+   **Çıkart / Extract** deyin. Klasörde şunlar olmalı: `api.php`, `index.html`, `.htaccess`, `.user.ini`,
+   `ayarlar.ornek.php` (nokta ile başlayanları görmek için "gizli dosyaları göster"i açın).
+3. Tarayıcıda **`https://api.alanadiniz.com/`** adresini açın. **"Sunucu çalışıyor ✓ · hesap henüz kurulmadı"** yazmalı.
+4. Sunucu verileri için kendiliğinden **web'e kapalı** bir klasör seçer: mümkünse hosting ev klasörünüzde
+   **`ders-asistani-veri`** (web kökünün dışında), olmazsa sunucu klasöründeki `veri`. O klasördeki
+   **`KURULUM-KODU.txt`** dosyasını açıp 12 karakterlik **kurulum kodunu** not edin. Bu kodu yalnızca hosting
+   panelinize girebilen kişi görebilir; böylece sunucuyu sizden önce bulan biri hesabı açamaz.
 
-> Klasör izinleri: Sunucu ilk açılışta `ders/veri` klasörünü kendisi oluşturur. "Veri klasörü oluşturulamadı"
-> hatası görürseniz Dosya Yöneticisi'nden `ders` klasörünün iznini **755** yapın.
+## 4. Hesabınızı oluşturun (ilk cihaz)
 
-## 4. Telefonda hesabı oluşturun (ilk cihaz)
+1. Uygulamada **Ayarlar → Hesap ve eşitleme → Hesap oluştur**.
+2. Kullanıcı adı, **güçlü bir parola** (en az 10 karakter; en iyisi birkaç kelimelik bir cümle) ve kurulum kodu
+   → **Hesap oluştur**.
+3. Ekrana **kurtarma anahtarı** gelir (`ABCD-EFGH-…`, 24 karakter). **Kağıda yazın** ve güvenli bir yerde saklayın.
+   Parolanızı unutursanız verilerinize yalnızca bu anahtarla ulaşabilirsiniz; bir daha gösterilmez.
+4. Telefondaki veriler şifrelenip gönderilir. "Eşitlendi · az önce" yazınca tamamdır. İlk hesap **sunucu sahibi**
+   hesabıdır.
 
-1. Uygulamada **Ayarlar → Hesap ve eşitleme**.
-2. Sunucu adresi: `alanadiniz.com/ders` → **Devam**.
-3. "Sunucu hazır; henüz hesap yok" yazar. **Kurulum kodunu**, bir **kullanıcı adını** ve **güçlü bir parolayı** girin
-   (en az 10 karakter; ör. bir cümlenin kelimeleri: `MaviKalem-Sabah7-Defter`), cihaz adını "Telefon" bırakın
-   → **Hesap oluştur ve bağlan**.
-4. Telefondaki tüm veriler şifrelenip sunucuya gönderilir. "Eşitlendi · az önce" yazısını görünce tamamdır.
+## 5. Tabletten giriş yapın
 
-## 5. Tabletten bağlanın
+1. Tablette **Ayarlar → Hesap ve eşitleme → Giriş yap**: aynı kullanıcı adı ve parola.
+2. Tablette de veri varsa sorulur: **Sunucudakini kullan (önerilen)** ya da **Birleştir**.
 
-1. Tablette **Ayarlar → Hesap ve eşitleme**, aynı adres → **Devam**.
-2. Aynı kullanıcı adı ve parola, cihaz adı "Tablet" → **Giriş yap ve bağlan**.
-3. Tablette de veri varsa sorulur:
-   - **Sunucudakini kullan (önerilen):** Tablet, telefondaki verilerle aynı olur. Tabletin eski verisi ayrıca saklanır.
-   - **Birleştir:** İki taraf birleşir. (İki cihaza ayrı ayrı aynı kurum programı yüklendiyse dersler iki kez görünebilir.)
-
-Bundan sonra bir cihazda yaptığınız değişiklik birkaç saniye içinde ötekine geçer. Uygulama açılırken,
-uygulamaya dönünce ve açıkken dakikada bir de kendiliğinden eşitlenir. İnternet yokken de kullanabilirsiniz;
+Bundan sonra bir cihazda yaptığınız değişiklik birkaç saniye içinde ötekine geçer. İnternet yokken de kullanabilirsiniz;
 bağlantı gelince eşitlenir.
+
+## Başka kişilere hesap açmak (isteğe bağlı)
+
+Sunucu sahibi hesabıyla **Ayarlar → Hesap ve eşitleme → Davet kodu oluştur**. Kod tek kullanımlıktır ve 7 gün geçerlidir.
+Davet edilen kişi kendi uygulamasında **Hesap oluştur** ekranında bu kodu girer. Her hesabın verisi kendi parolasıyla
+şifrelenir: kimse başkasının verisini göremez. Davet kodu olmadan kimse hesap açamaz.
+
+## Parola ve kurtarma anahtarı
+
+- **Parolayı değiştir:** Ayarlar → Hesap ve eşitleme → Parolayı değiştir. Veriler yeniden şifrelenmez; diğer
+  cihazlarda yeni parolayla tekrar giriş yapılır.
+- **Parolamı unuttum:** Giriş ekranında **Parolamı unuttum** → kullanıcı adı, kurtarma anahtarı ve yeni parola.
+  Tüm cihazların oturumu kapanır, yeni parolayla girersiniz.
+- **Kurtarma anahtarını kaybettim / başkası gördü:** Ayarlar → Hesap ve eşitleme → **Yeni kurtarma anahtarı**.
+  Eskisi hemen geçersiz olur.
+- Hem parola hem kurtarma anahtarı kaybolursa sunucudaki kopya **hiç kimse tarafından** açılamaz (uçtan uca
+  şifrelemenin doğası). Cihazlardaki veriler yine durur; yeni bir hesap açıp oradan tekrar gönderebilirsiniz.
 
 ## Nasıl çalışır?
 
@@ -79,29 +87,27 @@ bağlantı gelince eşitlenir.
 
 Ayrıntılı inceleme ve test sonuçları: [GUVENLIK.md](GUVENLIK.md).
 
-- **Telefon kaybolursa / çalınırsa:** Öteki cihazda Ayarlar → Hesap ve eşitleme → Bağlı cihazlar → kaybolan cihazın yanındaki
-  **Kaldır**. O cihaz artık eşitleme yapamaz.
+- **Hosting panelinin parolasını güçlü tutun ve panelde iki adımlı doğrulama varsa açın.**
+- **PHP'yi güncel tutun:** Panelde yılda bir PHP sürümüne bakın; uygulama eski sürümde uyarı gösterir.
+- **Telefon kaybolursa / çalınırsa:** Öteki cihazda Bağlı cihazlar → kaybolan cihazın yanındaki **Kaldır**, ardından
+  **Parolayı değiştir**.
 - **GitHub hesabınızda iki adımlı doğrulamayı açın** (güncellemeler oradan geldiği için).
-- Sunucu adresi **https://** olmalı; uygulama şifresiz (http) internet adreslerini kabul etmez.
-- **Parolayı bir yere not edin.** Unutursanız: Ayarlar → Hesap ve eşitleme → bağlantıyı kesin, sunucudaki `ders/veri`
-  klasörünü silin ve hesabı yeniden oluşturun (veriler cihazlardan tekrar gönderilir).
-- Daha da güvenli olsun isterseniz veri klasörünü web kökünün dışına alın: `ayarlar.ornek.php` dosyasının adını
-  `ayarlar.php` yapıp içindeki `$DATA_DIR` satırını açın (ör. `/home/kullaniciadi/ders-veri`).
-- 15 dakikada 10 hatalı giriş denemesinden sonra sunucu girişleri geçici olarak durdurur.
+- 15 dakikada bir IP'den 10, bir hesaba 20 hatalı denemeden sonra sunucu girişleri geçici olarak durdurur.
 - Uygulamadaki **Ayarlar → Yedek al** yedekleri yine çalışır; ara sıra bir yedeği kendinize göndermeniz iyi olur.
 
 ## Sorun giderme
 
 | Belirti | Çözüm |
 |---|---|
-| "Sunucuya ulaşılamadı" | Adresi kontrol edin (`alanadiniz.com/ders`), tarayıcıda `https://alanadiniz.com/ders/` açılıyor mu bakın. |
-| "Bu adreste Ders Asistanı sunucusu bulunamadı" | Dosyalar yanlış klasörde olabilir; `api.php` doğrudan `ders` klasöründe olmalı. |
-| "Hostingde PDO SQLite eklentisi yok" | Hosting panelinde **PHP Ayarları / Select PHP Version → Extensions** bölümünden `pdo_sqlite`'ı açın. |
-| "Oturum açılmamış" / "Oturum geçersiz" | Bazı hostingler giriş bilgisini iletmez; `.htaccess` dosyasının yüklendiğinden emin olun (gizli dosyaları gösterin). Sonra bağlantıyı kesip yeniden giriş yapın. |
-| "Kullanıcı adı ya da parola yanlış" | Kullanıcı adında büyük/küçük harf fark etmez ama parola birebir aynı olmalı. |
-| "Kurulum kodu yanlış" | `ders/veri/KURULUM-KODU.txt` dosyasındaki 10 karakterlik kodu girin (boşluksuz). |
+| "Sunucuya ulaşılamadı" | Tarayıcıda `https://api.alanadiniz.com/` açılıyor mu bakın. |
+| "Bu adreste Ders Asistanı sunucusu bulunamadı" | `api.php` doğrudan alt alan adının klasöründe olmalı. |
+| "Sunucudaki dosyalar eski" | Yeni `ders-sunucu.zip`'i aynı klasöre çıkartın (veriler silinmez). |
+| "Hostingde PDO SQLite eklentisi yok" | **Select PHP Version → Extensions** bölümünden `pdo_sqlite`'ı açın. |
+| Sayfa "500 Internal Server Error" veriyor | Hosting `.htaccess` içindeki PHP ayarlarına izin vermiyor olabilir: `.htaccess`'te `<IfModule mod_php.c>` ve `<IfModule lsapi_module>` bloklarını silin (aynı ayarlar `.user.ini`'de de var). |
+| "Oturum açılmamış" / "Oturum geçersiz" | `.htaccess` dosyasının yüklendiğinden emin olun, sonra çıkış yapıp yeniden girin. Parola başka cihazda değiştirildiyse yeni parolayla girin. |
+| "Kurulum kodu yanlış" | Veri klasöründeki `KURULUM-KODU.txt` dosyasındaki 12 karakterlik kodu girin. |
+| "Davet kodu geçersiz" | Kod kullanılmış ya da 7 gün geçmiş olabilir; sunucu sahibinden yenisini isteyin. |
 | "Çok fazla hatalı deneme" | Güvenlik için 15 dakika bekleyin. |
-| "Güvenlik için sunucu adresi https:// ile başlamalı" | Hosting panelinden SSL'i açın. |
 
 ---
 

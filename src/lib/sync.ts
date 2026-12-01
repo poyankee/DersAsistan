@@ -222,8 +222,11 @@ export interface SyncConfig {
   server: string
   user: string
   token: string
+  /** Veri anahtarı (cihazda kalır) */
   encKey: string
   device: string
+  /** Sunucu sahibi (davet kodu oluşturabilir) */
+  admin?: boolean
 }
 
 interface SyncMeta {
@@ -270,35 +273,166 @@ export const loadConfig = () => load<SyncConfig>(CFG_KEY)
 const loadMeta = async () => (await load<SyncMeta>(META_KEY)) ?? { rev: 0, snap: {} }
 
 // ---------------------------------------------------------------------------
-// Hesap kurulumu ve giriş
+// Hesap: kayıt, giriş, kurtarma anahtarı, parola değiştirme
+//
+// Veri anahtarı (DEK) ilk cihazda rastgele üretilir. Sunucuda iki kilitli kopyası durur:
+// biri paroladan, biri kurtarma anahtarından türetilen anahtarla şifrelenmiş. Böylece parola değişince
+// veriler yeniden şifrelenmez; parola unutulursa kurtarma anahtarıyla yeni parola belirlenir.
+
+/** Uygulamanın bağlandığı sunucu. Boşsa Ayarlar'da adres alanı görünür. */
+export const DEFAULT_SERVER = ''
+/** Kurtarma anahtarı yüksek rastgelelikte olduğundan daha az tekrar yeterli */
+const ITER_RECOVERY = 100_000
+const RK_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 function randomSalt() {
   return b64(crypto.getRandomValues(new Uint8Array(16)))
 }
 
-export async function serverStatus(server: string) {
-  const s = await call<{ app: string; setup: boolean; api: number; https?: boolean }>(server, 'durum')
+/** 24 karakterlik (120 bit) kurtarma anahtarı: ABCD-EFGH-JKLM-NPQR-STUV-WXYZ */
+export function newRecoveryKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24))
+  const s = Array.from(bytes, (b) => RK_ALPHABET[b & 31]).join('')
+  return s.match(/.{4}/g)!.join('-')
+}
+export const normRecoveryKey = (k: string) => k.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/I/g, '1')
+export const isRecoveryKey = (k: string) => {
+  const n = normRecoveryKey(k)
+  return n.length === 24 && [...n].every((c) => RK_ALPHABET.includes(c))
+}
+
+const wrapAad = (user: string) => 'dek|' + user.trim().toLocaleLowerCase('tr')
+async function wrapKey(dek: string, kek: string, user: string) {
+  return seal(dek, kek, wrapAad(user))
+}
+async function unwrapKey(wrap: string, kek: string, user: string, what: string) {
+  try {
+    return await open(wrap, kek, wrapAad(user))
+  } catch {
+    throw new SyncError(`Veri anahtarı açılamadı (${what} bu hesaba ait değil)`, 0)
+  } finally {
+    keyCache = null
+  }
+}
+const recoveryKeys = (rk: string, salt: string, user: string) => deriveKeys(normRecoveryKey(rk), salt, user + '|kurtarma', ITER_RECOVERY)
+
+/** Parola kuralları: null = uygun, değilse hata metni */
+export function passwordProblem(password: string, user: string): string | null {
+  const p = password
+  if (p.length < 10) return 'Parola en az 10 karakter olmalı.'
+  if (/^\d+$/.test(p) || new Set(p).size < 5) return 'Parola çok basit: harf, rakam ve farklı karakterler karıştırın (ör. bir cümlenin baş harfleri + yıl).'
+  const u = user.trim().toLocaleLowerCase('tr')
+  if (u.length >= 3 && p.toLocaleLowerCase('tr').includes(u)) return 'Parola kullanıcı adını içermemeli.'
+  // Yaygın parolalar ve küçük değişiklikleri (ör. "Parola2024!", "qwerty123456")
+  const core = p.toLocaleLowerCase('tr').replace(/[^a-zçğıöşü]/g, '')
+  const common = ['', 'parola', 'sifre', 'şifre', 'password', 'qwerty', 'qwertyuiop', 'asdfgh', 'abc', 'abcdef', 'admin', 'ogretmen', 'öğretmen', 'galatasaray', 'fenerbahce', 'fenerbahçe', 'besiktas', 'beşiktaş', 'trabzonspor', 'iloveyou', 'sevgilim']
+  if (common.includes(core) || /^(.)\1+$/.test(p) || /0123456789|1234567890|9876543210/.test(p)) return 'Bu parola kolay tahmin edilir; başka bir parola seçin.'
+  return null
+}
+
+export interface ServerInfo {
+  app: string
+  setup: boolean
+  api: number
+  https?: boolean
+  guncel?: boolean
+}
+
+export async function serverStatus(server: string): Promise<ServerInfo> {
+  const s = await call<ServerInfo>(server, 'durum')
   if (s.app !== 'ders-asistani') throw new SyncError('Bu adreste Ders Asistanı sunucusu bulunamadı', 0)
+  if (s.api < 3) throw new SyncError('Sunucudaki dosyalar eski: sunucuya api.php\'nin yeni sürümünü yükleyin.', 0)
   return s
 }
 
-/** İlk cihaz: sunucuda hesabı oluşturur ve giriş yapar */
-export async function createAccount(serverInput: string, user: string, password: string, device: string, code: string): Promise<SyncConfig> {
+/** Hesap anahtar alanları (parola ile kilitli veri anahtarı) */
+async function passwordFields(password: string, user: string, dek: string) {
+  const salt = randomSalt()
+  const { encKey: kek, auth } = await deriveKeys(password, salt, user)
+  return { salt, kdf: KDF, auth, wrap: await wrapKey(dek, kek, user) }
+}
+
+async function recoveryFields(rk: string, user: string, dek: string, salt: string) {
+  const { encKey: kek, auth } = await recoveryKeys(rk, salt, user)
+  return { rauth: auth, rwrap: await wrapKey(dek, kek, user) }
+}
+
+async function preLogin(server: string, user: string) {
+  return call<{ salt: string; kdf: string }>(server, 'on-giris', { user })
+}
+
+/**
+ * Yeni hesap: ilk hesap kurulum koduyla, sonrakiler davet koduyla açılır.
+ * Dönen kurtarma anahtarı kullanıcıya bir kez gösterilir; sunucuda saklanmaz.
+ */
+export async function createAccount(serverInput: string, user: string, password: string, device: string, code: string): Promise<{ cfg: SyncConfig; recoveryKey: string }> {
   const server = normalizeServer(serverInput)
   await serverStatus(server)
-  const salt = randomSalt()
-  const { encKey, auth } = await deriveKeys(password, salt, user)
-  await call(server, 'kurulum', { user, salt, kdf: KDF, auth, code })
-  const r = await call<{ token: string }>(server, 'giris', { user, auth, device })
-  return { server, user, token: r.token, encKey, device }
+  const dek = b64(crypto.getRandomValues(new Uint8Array(32)))
+  const pw = await passwordFields(password, user, dek)
+  const recoveryKey = newRecoveryKey()
+  const rec = await recoveryFields(recoveryKey, user, dek, pw.salt)
+  const r = await call<{ token: string; admin: boolean }>(server, 'kayit', { user, code, device, ...pw, ...rec })
+  return { cfg: { server, user, token: r.token, encKey: dek, device, admin: r.admin }, recoveryKey }
 }
 
 export async function login(serverInput: string, user: string, password: string, device: string): Promise<SyncConfig> {
   const server = normalizeServer(serverInput)
-  const pre = await call<{ salt: string; kdf: string }>(server, 'on-giris', { user })
-  const { encKey, auth } = await deriveKeys(password, pre.salt, user, iterOf(pre.kdf))
-  const r = await call<{ token: string }>(server, 'giris', { user, auth, device })
-  return { server, user, token: r.token, encKey, device }
+  await serverStatus(server)
+  const pre = await preLogin(server, user)
+  const { encKey: kek, auth } = await deriveKeys(password, pre.salt, user, iterOf(pre.kdf))
+  const r = await call<{ token: string; wrap: string; admin: boolean }>(server, 'giris', { user, auth, device })
+  const dek = await unwrapKey(r.wrap, kek, user, 'parola')
+  return { server, user, token: r.token, encKey: dek, device, admin: r.admin }
+}
+
+/** Parola unutuldu: kurtarma anahtarıyla yeni parola belirlenir; tüm cihazların oturumu kapanır */
+export async function recoverAccount(serverInput: string, user: string, recoveryKey: string, newPassword: string, device: string): Promise<SyncConfig> {
+  const server = normalizeServer(serverInput)
+  await serverStatus(server)
+  const pre = await preLogin(server, user)
+  const { encKey: rkek, auth: rauth } = await recoveryKeys(recoveryKey, pre.salt, user)
+  const { rwrap } = await call<{ rwrap: string }>(server, 'kurtar-on', { user, rauth })
+  const dek = await unwrapKey(rwrap, rkek, user, 'kurtarma anahtarı')
+  // Kurtarma anahtarının türetildiği tuz değişmesin diye yeni parola da aynı tuzu kullanmaz; kurtarma kopyası eski tuzla kalır
+  const pw = await passwordFieldsWithSalt(newPassword, user, dek, pre.salt)
+  const r = await call<{ token: string; admin: boolean }>(server, 'kurtar', { user, rauth, device, ...pw })
+  return { server, user, token: r.token, encKey: dek, device, admin: r.admin }
+}
+
+/** Tuz, kurtarma anahtarını da bağladığı için hesap boyunca sabit tutulur */
+async function passwordFieldsWithSalt(password: string, user: string, dek: string, salt: string) {
+  const { encKey: kek, auth } = await deriveKeys(password, salt, user)
+  return { salt, kdf: KDF, auth, wrap: await wrapKey(dek, kek, user) }
+}
+
+/** Mevcut parolanın doğrulama değeri (hassas işlemlerde sunucu yeniden ister) */
+async function currentAuth(cfg: SyncConfig, password: string) {
+  const pre = await preLogin(cfg.server, cfg.user)
+  const { auth } = await deriveKeys(password, pre.salt, cfg.user, iterOf(pre.kdf))
+  return { auth, salt: pre.salt }
+}
+
+/** Parola değiştir: veriler yeniden şifrelenmez, yalnızca veri anahtarının kilidi değişir. Diğer cihazlar yeniden giriş ister. */
+export async function changePassword(cfg: SyncConfig, current: string, next: string): Promise<number> {
+  const { auth, salt } = await currentAuth(cfg, current)
+  const pw = await passwordFieldsWithSalt(next, cfg.user, cfg.encKey, salt)
+  const r = await call<{ closed: number }>(cfg.server, 'parola', { current: auth, ...pw }, cfg.token)
+  return r.closed
+}
+
+/** Yeni kurtarma anahtarı üretir (eskisi geçersiz olur) */
+export async function renewRecoveryKey(cfg: SyncConfig, current: string): Promise<string> {
+  const { auth, salt } = await currentAuth(cfg, current)
+  const rk = newRecoveryKey()
+  const rec = await recoveryFields(rk, cfg.user, cfg.encKey, salt)
+  await call(cfg.server, 'kurtarma-yenile', { current: auth, ...rec }, cfg.token)
+  return rk
+}
+
+/** Sunucu sahibi: başka bir kişi için tek kullanımlık davet kodu (7 gün) */
+export async function createInvite(cfg: SyncConfig): Promise<{ code: string; expires: number }> {
+  return call<{ code: string; expires: number }>(cfg.server, 'davet', {}, cfg.token)
 }
 
 /** Sunucuda kayıt var mı (ikinci cihaz bağlanırken seçim için) */
@@ -308,7 +442,7 @@ export async function serverHasData(cfg: SyncConfig): Promise<boolean> {
 }
 
 export async function listDevices(cfg: SyncConfig) {
-  const r = await call<{ devices: { id: string; device: string; created: number; lastSeen: number; current: boolean }[] }>(cfg.server, 'cihazlar', {}, cfg.token)
+  const r = await call<{ admin?: boolean; devices: { id: string; device: string; created: number; lastSeen: number; current: boolean }[] }>(cfg.server, 'cihazlar', {}, cfg.token)
   return r.devices
 }
 

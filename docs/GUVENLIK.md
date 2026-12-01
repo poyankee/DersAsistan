@@ -1,4 +1,4 @@
-# Güvenlik incelemesi (v0.11)
+# Güvenlik incelemesi (v0.11, hesap sistemi v0.24)
 
 Bu belge, telefon ↔ tablet eşitleme ve uygulama içi güncelleme eklenirken yapılan güvenlik incelemesini,
 bulunan sorunları, yapılan düzeltmeleri ve kalan riskleri özetler.
@@ -17,32 +17,65 @@ Saldırgan olarak şunlar düşünüldü:
 ## Alınan önlemler
 
 ### Veri gizliliği (uçtan uca şifreleme)
-- Her kayıt cihazda **AES-256-GCM** ile şifrelenir. Anahtar paroladan **PBKDF2-SHA256 (600.000 tekrar)** ile türetilir
-  ve cihazdan çıkmaz. Sunucuya yalnızca ayrı türetilmiş bir **giriş doğrulama değeri** gider; sunucu bunu da
-  **bcrypt** ile özetleyerek saklar. Sunucu ve hosting firması kayıtların içeriğini **göremez**.
-- Her şifreli kayıt, kendi koleksiyon/kimlik bilgisine bağlıdır (AEAD ek verisi): bir kaydın şifreli içeriği başka bir
-  kaydın yerine konamaz.
+- Her kayıt cihazda **AES-256-GCM** ile şifrelenir. Şifreleyen **veri anahtarı** (256 bit) ilk cihazda rastgele üretilir
+  ve sunucuya hiçbir zaman açık hâlde gitmez.
+- Sunucuda veri anahtarının yalnızca iki **kilitli kopyası** durur:
+  1. **Parolayla kilitli:** parola → PBKDF2-SHA256 (600.000 tekrar) → kilit anahtarı + ayrı bir giriş doğrulama değeri.
+  2. **Kurtarma anahtarıyla kilitli:** 24 karakterlik (120 bit) rastgele kurtarma anahtarı → aynı yöntem.
+  Parola ve kurtarma anahtarı sunucuya gitmez; sunucu yalnızca doğrulama değerlerinin **bcrypt** özetini tutar.
+- Parola değişince veriler yeniden şifrelenmez, yalnızca kilit yenilenir; diğer cihazların oturumu kapanır.
+- Her şifreli kayıt kendi koleksiyon/kimlik bilgisine bağlıdır (AEAD ek verisi): bir kaydın şifreli içeriği başka bir
+  kaydın yerine konamaz. Veri anahtarının kilitli kopyaları da kullanıcı adına bağlıdır.
 - **Silmeler de şifreli bir işaretle** gönderilir: sunucuya erişen biri kayıt silemez; şifresiz silme istekleri yok sayılır.
 - Doğrulanamayan (sahte/bozuk) kayıtlar uygulanmaz ve eşitlemeyi kilitlemez.
-- Parola kuralı: en az 10 karakter, yalnızca rakam olamaz, en az 5 farklı karakter.
+- Parola kuralı: en az 10 karakter, en az 5 farklı karakter, kullanıcı adını içeremez, yaygın parolalar
+  (parola, şifre, qwerty, takım adları, 123456… ve bunların sayı eklenmiş hâlleri) reddedilir.
+
+### Hesaplar
+- **İlk hesap (sunucu sahibi)** yalnızca hosting panelinden görülebilen `KURULUM-KODU.txt` dosyasındaki 12 karakterlik
+  kodla açılır. Hesap açılınca dosya silinir.
+- **Sonraki hesaplar** yalnızca sunucu sahibinin uygulamadan oluşturduğu **tek kullanımlık, 7 gün geçerli davet kodlarıyla**
+  açılır. Davet kodları sunucuda yalnızca SHA-256 özeti olarak durur; aynı anda en fazla 10 kullanılmamış kod olabilir.
+- Her hesabın verisi kendi anahtarıyla şifrelidir; hesaplar birbirinin kayıtlarını ne okuyabilir ne görebilir.
+- Hassas işlemler (parola değiştirme, yeni kurtarma anahtarı) oturum açıkken bile **mevcut parolayı yeniden ister**.
 
 ### Sunucu
-- **Kurulum kodu:** İlk hesap yalnızca hosting panelinden görülebilen `veri/KURULUM-KODU.txt` dosyasındaki 10 karakterlik
-  kodla açılabilir. Sunucu adresini sizden önce bulan biri hesabı ele geçiremez. Hesap açılınca dosya silinir.
-- **Kaba kuvvete karşı:** 15 dakikada bir IP'den en fazla 10, toplamda en fazla 50 hatalı giriş/kurulum denemesi;
-  her hatalı denemede gecikme. Kurulum kodu denemeleri de sınırlıdır.
-- **Kullanıcı adı sızdırmama:** Bilinmeyen kullanıcı adına da tutarlı sahte bir tuz döner; hatalı girişte mesaj ve süre aynıdır.
+- **Kaba kuvvete karşı:** 15 dakikada bir IP'den 10, bir hesaba 20, toplamda 100 hatalı deneme (giriş, kayıt, kurtarma,
+  parola değiştirme); her hatalı denemede gecikme.
+- **Kullanıcı adı sızdırmama:** Bilinmeyen kullanıcı adına da tutarlı sahte bir tuz döner; hatalı girişte mesaj ve süre aynıdır
+  (biçimi bozuk değerlerde de bcrypt çalışır).
 - **Oturumlar:** 256 bit rastgele anahtar; sunucuda yalnızca SHA-256 özeti tutulur. 180 gün kullanılmayan oturum kapanır.
-  **Kaybolan cihaz** Ayarlar → Hesap ve eşitleme → Bağlı cihazlar → **Kaldır** ile anında devre dışı bırakılır.
-- **SQL enjeksiyonu:** Tüm sorgular parametreli; koleksiyon adı yalnızca harf, kayıt verisi yalnızca base64 kabul edilir.
-- **İstek sınırları:** İstek en fazla 20 MB, kayıt en fazla 2 MB, istekte en fazla 5000 değişiklik; JSON derinliği sınırlı.
+  Kaybolan cihaz Bağlı cihazlar → **Kaldır** ile anında devre dışı bırakılır.
+- **SQL enjeksiyonu:** Tüm sorgular parametreli (gerçek hazırlanmış ifadeler); koleksiyon adı yalnızca harf, kayıt verisi
+  yalnızca base64; kullanıcı adında tırnak/denetim karakteri kabul edilmez.
+- **İstek sınırları:** Yalnızca `application/json`; istek en fazla 20 MB, kayıt en fazla 2 MB, istekte en fazla 5000 değişiklik,
+  hesap başına en fazla 500 MB; JSON derinliği sınırlı; tür denetimi katı (sayı beklenen yere dizi verilemez).
 - **Saat sapması:** Saati ileride olan bir cihaz kayıtları "kilitleyemez" (en fazla 2 dk ileri kabul edilir).
-- **Veri dosyası:** Web'den erişime kapalı klasörde (Apache 2.2/2.4 uyumlu kural), dosya adı tahmin edilemez
-  (`ders-<32 hex>.sqlite`), izinler 0600. İsterseniz klasör web kökünün dışına alınabilir (`ayarlar.php`).
+- **Veri dosyası:** Mümkünse hosting ev klasöründe, **web kökünün dışında** (`~/ders-asistani-veri`); olmazsa web'e kapalı
+  klasörde. Dosya adı tahmin edilemez (`ders-<32 hex>.sqlite`), izinler 0600/0700. Silinen kayıtlar dosyada
+  üzerine yazılır (`secure_delete`).
+- **Web'e açık dosyalar:** `.htaccess` her şeyi kapatıp yalnızca `api.php` ve `index.html`'e izin verir; klasör listeleme kapalı;
+  yalnızca GET/POST/OPTIONS; HTTPS'e yönlendirme.
 - **Başlıklar:** `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, kısıtlayıcı CSP,
-  HTTPS'te HSTS; PHP sürümü gizlenir; arama motorlarına kapalı (`noindex`).
+  `Cross-Origin-Resource-Policy`, HTTPS'te HSTS; PHP sürümü gizlenir; arama motorlarına kapalı.
 - **Yalnızca POST:** Veri uçları GET ile çalışmaz; tarayıcıdan izinli kaynaklar dışında CORS izni yok.
-- Kullanılmayan "sunucu verisini sil" ucu kaldırıldı.
+
+### PHP açıklarına karşı (2024–2026)
+Son yıllarda PHP'de çıkan önemli açıkların çoğu şu bölgelerdeydi: form/çok parçalı (multipart) istek ayrıştırıcısı
+(ör. CVE-2024-8925), dosya yükleme, uzak URL açma (`http://` akışları, ör. CVE-2025-1219/1861), `password_verify`'a
+boş bayt (CVE-2024-3096), Windows'ta PHP-CGI (CVE-2024-4577) ve SOAP/LDAP gibi eklentiler. Önlemler:
+
+| Bölge | Önlem |
+|---|---|
+| Form / multipart ayrıştırıcısı | `enable_post_data_reading = Off`, `file_uploads = Off` (`.user.ini` + `.htaccess`); sunucu yalnızca JSON'u kendisi okur, başka türdeki istekleri 415 ile reddeder |
+| Uzak URL açma | `allow_url_fopen = Off`, `allow_url_include = Off`; kod dışarıya hiç istek yapmaz |
+| `password_verify` boş bayt | Doğrulama değeri önce 64 haneli onaltılık biçim için denetlenir |
+| PHP-CGI (Windows) | Sunucu Linux hostingde çalışır; CGI üzerinden argüman kabul edilmez |
+| SOAP, LDAP, XML, oturum (session), `unserialize` | Hiç kullanılmaz |
+| Hata mesajları | `display_errors = Off`, ayrıntı yalnızca sunucu günlüğüne |
+| Eski PHP | Uygulama sunucudaki PHP 8.3'ten eskiyse uyarı gösterir (sürüm numarası dışarıya söylenmez) |
+
+En önemli önlem yine de **PHP'nin güncel tutulmasıdır**: hosting panelinden PHP 8.3 ya da daha yenisini seçin.
 
 ### Bağlantı
 - Uygulama internetteki sunucular için **yalnızca HTTPS** kabul eder (yerel ağ adresleri hariç). Android tarafında
@@ -70,7 +103,7 @@ Saldırgan olarak şunlar düşünüldü:
 
 Her derlemede otomatik çalışır:
 
-- `server/guvenlik.test.ts` — gerçek PHP sunucusuna 13 saldırı senaryosu: kurulumu kodsuz/yanlış kodla ele geçirme,
+- `server/guvenlik.test.ts` — gerçek PHP sunucusuna 19 senaryo: davetsiz hesap açma, davet kodunu tekrar kullanma, başka hesabın verisini okuma, yanlış kurtarma anahtarı, parolasız parola değiştirme, JSON dışı (form/multipart) istek, uygulama ↔ sunucu hesap akışı (kayıt → giriş → parola değiştirme → kurtarma; sunucu dosyasında anahtar/parola bulunmadığı denetlenir), kurulumu kodsuz/yanlış kodla ele geçirme,
   kurulum kodu ve parola kaba kuvveti, oturumsuz/sahte oturumla erişim, SQL enjeksiyonu, şifresiz veri gönderme,
   aşırı büyük istek, ileri saatli kayıt kilitleme, kullanıcı adı tespiti, kaybolan cihazı kaldırma, CORS, güvenlik başlıkları.
 - `src/lib/guvenlik.test.ts` — sunucuya erişen birinin kayıt silmesi/sahte kayıt eklemesi/şifreli kayıtları yer
@@ -82,10 +115,12 @@ Her derlemede otomatik çalışır:
 
 | Risk | Açıklama | Öneri |
 |---|---|---|
-| **Parola unutulursa** | Sunucudaki kopya açılamaz (tasarım gereği). Cihazlardaki veriler durur. | Parolayı güvenli bir yere yazın. |
+| **Parola unutulursa** | Kurtarma anahtarıyla yeni parola belirlenir. İkisi birden kaybolursa sunucudaki kopya açılamaz (tasarım gereği); cihazlardaki veriler durur. | Kurtarma anahtarını kağıda yazıp saklayın. |
 | **Zayıf parola + sunucu dosyası ele geçirilirse** | Saldırgan çevrimdışı parola tahmini yapabilir (600.000 tekrarlı PBKDF2 bunu yavaşlatır, engellemez). | Uzun bir parola seçin (ör. 4 kelimelik bir cümle). |
 | **GitHub hesabı ele geçirilirse** | Saldırgan zararlı bir güncelleme yayınlayabilir. | GitHub hesabınızda **iki adımlı doğrulamayı (2FA)** açın. |
 | **Telefon kilidi açık şekilde çalınırsa** | Uygulamadaki veriler görülebilir. | Telefonda ekran kilidi kullanın; uygulamada PIN kilidini açın; çalınan cihazı Bağlı cihazlar'dan kaldırın. |
 | **Kötü niyetli sunucu** | Kayıtların eski bir sürümünü geri gönderebilir ya da veri vermeyebilir (okuyamaz, değiştiremez). | Hosting hesabınızın parolasını güçlü tutun, panelde 2FA varsa açın. |
 | **Görev ekleri** | Dosya/fotoğraf ekleri yalnızca cihazda durur, yedeğe ve eşitlemeye girmez. | — |
-| **Kullanılan sürüm** | Hostingdeki PHP güncel olmalı. | Panelden PHP 8.x seçin. |
+| **Kullanılan sürüm** | Hostingdeki PHP güncel olmalı. | Panelden PHP 8.3+ seçin. |
+| **Hosting paneli ele geçirilirse** | Saldırgan şifreli dosyayı alabilir; okuyamaz ama zayıf parolayı çevrimdışı deneyebilir. Sunucu dosyasını değiştirebilir (uygulama yine de şifreyi cihazda çözer, parola sunucuya gitmez). | Panel parolası güçlü olsun, iki adımlı doğrulamayı açın. |
+| **Herkese açık kod** | GitHub deposu açıkken kod herkesçe okunabilir. Güvenlik koda değil anahtarlara dayandığı için veriler tehlikeye girmez; depoda kişisel veri yok. | İsterseniz depo gizli yapılabilir (güncellemeler o zaman sunucunuzdan dağıtılır). |

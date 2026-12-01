@@ -282,18 +282,30 @@ test('iki cihaz kendi sunucu üzerinden eşitlenir (şifreli)', async (browser) 
     await d.nav('Ayarlar')
     await d.page.locator('.sn-item', { hasText: 'Hesap ve eşitleme' }).click()
     const panel = d.page.locator('.panel', { has: d.page.locator('h3', { hasText: 'eşitleme (telefon' }) })
-    await panel.locator('input').first().fill(srv)
-    await panel.getByRole('button', { name: 'Devam' }).click()
-    await panel.locator('input[type=password]').first().waitFor()
+    if (newAccount) await panel.getByRole('tab', { name: 'Hesap oluştur' }).click()
+    await panel.locator('.field', { hasText: 'Sunucu adresi' }).locator('input').fill(srv)
+    await panel.locator('.field', { hasText: 'Kullanıcı adı' }).locator('input').fill('ogretmen')
     await panel.locator('.field', { hasText: 'Bu cihazın adı' }).locator('input').fill(name)
     const pw = panel.locator('input[type=password]')
     await pw.nth(0).fill('cok-gizli-parola')
     if (newAccount) {
       await pw.nth(1).fill('cok-gizli-parola')
-      const kod = /\n([A-Z2-9]{10})\n/.exec(readFileSync(join(SYNC_DIR, 'veri', 'KURULUM-KODU.txt'), 'utf8'))[1]
-      await panel.locator('.field', { hasText: 'Kurulum kodu' }).locator('input').fill(kod)
+      await fetch(`${srv}/api.php`)
+      const kod = /\n([A-Z2-9]{12})\n/.exec(readFileSync(join(SYNC_DIR, 'veri', 'KURULUM-KODU.txt'), 'utf8'))[1]
+      await panel.locator('.field', { hasText: 'kurulum kodu' }).locator('input').fill(kod)
     }
-    await panel.getByRole('button', { name: newAccount ? /Hesap oluştur/ : /Giriş yap/ }).click()
+    await panel.getByRole('button', { name: newAccount ? 'Hesap oluştur' : 'Giriş yap', exact: true }).last().click()
+    if (newAccount) {
+      // Kurtarma anahtarı bir kez gösterilir; "yazdım" onayı olmadan devam edilemez
+      const err = panel.locator('.error')
+      await Promise.race([d.page.locator('.recovery-key').waitFor({ timeout: 30000 }), err.waitFor({ timeout: 30000 }).then(async () => { throw new Error(await err.innerText()) })])
+      const modal = d.page.locator('.modal', { hasText: 'Kurtarma anahtarınız' })
+      const key = await modal.locator('.recovery-key').innerText()
+      assert.match(key, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){5}$/)
+      assert.ok(await modal.getByRole('button', { name: 'Devam' }).isDisabled())
+      await modal.locator('input[type=checkbox]').check()
+      await modal.getByRole('button', { name: 'Devam' }).click()
+    }
     await panel.locator('.sync-status', { hasText: 'Eşitlendi' }).waitFor({ timeout: 20000 })
     return d
   }
@@ -346,7 +358,7 @@ async function seed(page, extra = {}) {
   await page.evaluate((extra) => {
     const d = JSON.parse(localStorage.getItem('ders-asistan-v1'))
     const now = Date.now()
-    d.settings.userName = 'Poyraz'
+    d.settings.userName = 'Ayşe'
     // Testlerde tüm ana sayfa kartları açık
     d.settings.homeLayout = 2
     d.settings.homeHidden = []
@@ -366,7 +378,7 @@ test('ana sayfa: selamlama, günün dersleri, sıradaki ders, not ekleme', async
   await seed(page)
   await page.waitForSelector('.home-grid')
   assert.match(await page.locator('.home-hello h1').innerText(), /Günaydın|İyi günler/)
-  assert.match(await page.locator('.home-hello h1').innerText(), /Poyraz/)
+  assert.match(await page.locator('.home-hello h1').innerText(), /Ayşe/)
   assert.equal(await page.locator('.timeline .tl-item').count(), 2)
   assert.match(await page.locator('.next-card').innerText(), /Sıradaki Ders[\s\S]*Gül[\s\S]*15:00/)
   // Not ekle

@@ -73,7 +73,7 @@ export function AppearancePanel() {
       <h3 className="row-title"><Palette size={18} /> Görünüm</h3>
       <label className="field" style={{ maxWidth: 320 }}>
         <span>Adınız (ana sayfadaki selamlama)</span>
-        <input value={data.settings.userName ?? ''} onChange={(e) => setData((d) => ({ ...d, settings: { ...d.settings, userName: e.target.value || undefined } }))} placeholder="ör. Poyraz" />
+        <input value={data.settings.userName ?? ''} onChange={(e) => setData((d) => ({ ...d, settings: { ...d.settings, userName: e.target.value || undefined } }))} placeholder="ör. Ayşe" />
       </label>
       <div className="field">
         <span>Tema</span>
@@ -278,7 +278,7 @@ export function LockPanel() {
 }
 
 const GUIDE: [string, string][] = [
-  ['Telefon ve tableti eşitlemek', 'Ayarlar → Hesap ve eşitleme. Önce telefonda sunucu adresini girip hesap oluşturun, sonra tablette aynı bilgilerle giriş yapın. Değişiklikler birkaç saniyede öteki cihaza geçer; veriler cihazda şifrelenir.'],
+  ['Telefon ve tableti eşitlemek', 'Ayarlar → Hesap ve eşitleme. Telefonda hesap oluşturun (size bir kurtarma anahtarı verilir, kağıda yazın), tablette aynı kullanıcı adı ve parolayla giriş yapın. Değişiklikler birkaç saniyede öteki cihaza geçer; veriler cihazda uçtan uca şifrelenir. Parolayı unutursanız giriş ekranındaki "Parolamı unuttum" ile kurtarma anahtarını kullanın.'],
   ['Menü düzeni', 'Ayarlar → Menü düzeni: sayfaların sırasını oklarla değiştirin, kullanmadıklarınızı gizleyin. Telefonda ilk 4 sayfa alt menüde, gerisi "Menü"de.'],
   ['Gelirler ve giderler', 'Ödemeler → Ödemelerim (kira, kart, fatura) ve Gelirlerim (maaş, kurum ödemesi, ek gelirler). Her ay, 2 ayda bir, yılda bir ya da tek seferlik olabilir; bir aya birden fazla ödeme yazılabilir (ör. kurumdan 5\'i ve 15\'i).'],
   ['Tema değiştirmek', 'Ayarlar → Görünüm → Tema: Gün batımı, Sonbahar, Orman, Kış, Çayır, Lavanta, Gece ya da "Mevsime göre". Açık / koyu da aynı yerde.'],

@@ -121,6 +121,9 @@ Her sonucu elle girmek yorucu olacağı için girişi otomatikleştirecek seçen
 - v0.10 Android geri hareketi, görev kategorileri / sıralama / önemli işareti / alt adımlar / ekler,
   takvimde sade kutular, takvimin PDF çıktısı, arama kutusu; Ödemelerim hatırlatma, takvimde ödeme günleri,
   aylık giren / çıkan; yeni ana ekran widget'ı; kalıcı APK imzası
+- v0.24 Hesap sistemi: giriş / hesap oluştur / parolamı unuttum, kurtarma anahtarı, parola değiştirme, davet kodu;
+  veri anahtarı cihazda üretilir ve kilitli saklanır; PHP sertleştirme (.user.ini, .htaccess beyaz liste, veri web kökü dışında).
+  Sunucu adresi gelince src/lib/sync.ts DEFAULT_SERVER doldurulacak
 - v0.23 Temaya özel açılış ekranı: her temanın göğü, manzarası ve hareketi (yaprak, kar, sis, yıldız);
   yalnızca web tarafı (public/splash.js), Android açılışına dokunulmadı
 - v0.22 İptal nedenleri + rapor, sabah özeti bildirimi, widget'tan görev tamamlama ve derse gitme (yerel düzey 4),

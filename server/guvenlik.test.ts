@@ -8,6 +8,7 @@ import { spawn, execSync, type ChildProcess } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { changePassword, createAccount, isRecoveryKey, login, open, recoverAccount, renewRecoveryKey, seal } from '../src/lib/sync'
 
 let hasPhp = false
 try {
@@ -52,14 +53,16 @@ async function post(s: Srv, a: string, body: unknown, token?: string, extra: Rec
   return { status: r.status, headers: r.headers, json: (await r.json().catch(() => ({}))) as Record<string, unknown> }
 }
 
-const code = (s: Srv) => /\n([A-Z2-9]{10})\n/.exec(readFileSync(join(s.dir, 'veri', 'KURULUM-KODU.txt'), 'utf8'))![1]
+const code = (s: Srv) => /\n([A-Z2-9]{12})\n/.exec(readFileSync(join(s.dir, 'veri', 'KURULUM-KODU.txt'), 'utf8'))![1]
 const AUTH = 'a'.repeat(64)
-const account = { user: 'ogretmen', salt: 'c2FsdHNhbHRzYWx0c2FsdA==', kdf: 'pbkdf2-sha256-600000', auth: AUTH }
+const RAUTH = 'd'.repeat(64)
+const WRAP = 'V1JBUFdSQVBXUkFQ'
+const account = { user: 'ogretmen', salt: 'c2FsdHNhbHRzYWx0c2FsdA==', kdf: 'pbkdf2-sha256-600000', auth: AUTH, wrap: WRAP, rauth: RAUTH, rwrap: 'UldSQVA=', device: 'Telefon' }
 
 async function ready(s: Srv) {
   await fetch(s.url)
-  expect((await post(s, 'kurulum', { ...account, code: code(s) })).status).toBe(200)
-  const r = await post(s, 'giris', { user: 'ogretmen', auth: AUTH, device: 'Telefon' })
+  const r = await post(s, 'kayit', { ...account, code: code(s) })
+  expect(r.status).toBe(200)
   return r.json.token as string
 }
 
@@ -86,13 +89,18 @@ describe.skipIf(!hasPhp)('eşitleme sunucusu güvenliği', () => {
   })
 
   it('ilk hesap kurulum kodu olmadan açılamaz (sunucuyu ilk bulan ele geçiremez)', async () => {
-    expect((await post(s, 'kurulum', account)).status).toBe(403)
-    expect((await post(s, 'kurulum', { ...account, code: 'YANLISKOD2' })).status).toBe(403)
-    expect((await post(s, 'kurulum', { ...account, code: code(s), auth: 'kisa' })).status).toBe(400)
-    expect((await post(s, 'kurulum', { ...account, code: code(s).toLowerCase() })).status).toBe(200)
-    // Kod dosyası silinir, ikinci hesap açılamaz
+    expect((await post(s, 'kayit', account)).status).toBe(403)
+    expect((await post(s, 'kayit', { ...account, code: 'YANLISKOD234' })).status).toBe(403)
+    expect((await post(s, 'kayit', { ...account, code: code(s), auth: 'kisa' })).status).toBe(400)
+    expect((await post(s, 'kayit', { ...account, code: code(s), rauth: undefined })).status).toBe(400)
+    const c = code(s)
+    const r = await post(s, 'kayit', { ...account, code: c.toLowerCase().replace(/(.{4})/g, '$1-') })
+    expect(r.status).toBe(200)
+    expect(r.json.admin).toBe(true)
+    // Kod dosyası silinir; aynı kodla ya da kodsuz ikinci hesap açılamaz (artık davet gerekir)
     expect(existsSync(join(s.dir, 'veri', 'KURULUM-KODU.txt'))).toBe(false)
-    expect((await post(s, 'kurulum', { ...account, user: 'saldirgan', code: 'AAAAAAAAAA' })).status).toBe(409)
+    expect((await post(s, 'kayit', { ...account, user: 'saldirgan', code: c })).status).toBe(403)
+    expect((await post(s, 'kayit', { ...account, user: 'saldirgan', code: '' })).status).toBe(403)
   })
 
   it('yalnızca POST; GET ile veri uçları çalışmaz', async () => {
@@ -119,7 +127,7 @@ describe.skipIf(!hasPhp)('eşitleme sunucusu güvenliği', () => {
   })
 
   it('SQL enjeksiyonu işe yaramaz; kayıt kimlikleri olduğu gibi saklanır', async () => {
-    expect((await post(s, 'giris', { user: "ogretmen' OR '1'='1", auth: AUTH })).status).toBe(403)
+    expect([400, 403]).toContain((await post(s, 'giris', { user: "ogretmen' OR '1'='1", auth: AUTH })).status)
     const t = (await post(s, 'giris', { user: 'ogretmen', auth: AUTH, device: 'Telefon' })).json.token as string
     const id = "x'); DROP TABLE records; --"
     expect((await post(s, 'gonder', { changes: [{ c: 'events', i: id, d: 'QUJD', u: Date.now() }] }, t)).status).toBe(200)
@@ -182,9 +190,9 @@ describe.skipIf(!hasPhp)('sunucu: ayrı kurulum', () => {
     try {
       await fetch(s.url)
       let last = 0
-      for (let i = 0; i < 11; i++) last = (await post(s, 'kurulum', { ...account, code: 'ABCDEFGHJK' })).status
+      for (let i = 0; i < 11; i++) last = (await post(s, 'kayit', { ...account, code: 'ABCDEFGHJKLM' })).status
       expect(last).toBe(429)
-      expect((await post(s, 'kurulum', { ...account, code: code(s) })).status).toBe(429)
+      expect((await post(s, 'kayit', { ...account, code: code(s) })).status).toBe(429)
     } finally {
       s.proc.kill()
     }
@@ -200,4 +208,128 @@ describe.skipIf(!hasPhp)('sunucu: ayrı kurulum', () => {
       s.proc.kill()
     }
   })
+})
+
+describe.skipIf(!hasPhp)('sunucu: davet, kurtarma anahtarı, parola değiştirme', () => {
+  let s: Srv
+  let admin: string
+  beforeAll(async () => {
+    s = await startServer()
+    admin = await ready(s)
+  })
+  afterAll(() => s?.proc.kill())
+
+  it('yalnızca JSON kabul edilir (form ayrıştırıcısı devreye girmez)', async () => {
+    const form = await fetch(`${s.url}?a=giris`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'user=ogretmen&auth=' + AUTH })
+    expect(form.status).toBe(415)
+    const multi = new FormData()
+    multi.append('f', new Blob(['x']), 'a.txt')
+    expect((await fetch(`${s.url}?a=giris`, { method: 'POST', body: multi })).status).toBe(415)
+    expect((await fetch(s.url, { method: 'PUT' })).status).toBe(405)
+  })
+
+  it('davet kodu: yalnızca sunucu sahibi oluşturur, tek kullanımlık', async () => {
+    const inv = await post(s, 'davet', {}, admin)
+    expect(inv.status).toBe(200)
+    expect(inv.json.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+    // Kod sunucuda düz metin durmaz
+    const vdir = join(s.dir, 'veri')
+    const blob = readdirSync(vdir).filter((f) => f.startsWith('ders-')).map((f) => readFileSync(join(vdir, f)).toString('latin1')).join('')
+    expect(blob).not.toContain(String(inv.json.code).replace(/-/g, ''))
+    expect((await post(s, 'kayit', { ...account, code: inv.json.code })).status).toBe(409) // ad alınmış
+    const r = await post(s, 'kayit', { ...account, user: 'meslektas', code: inv.json.code })
+    expect(r.status).toBe(200)
+    expect(r.json.admin).toBe(false)
+    expect((await post(s, 'kayit', { ...account, user: 'ucuncu', code: inv.json.code })).status).toBe(403)
+    // Davetli kişi davet oluşturamaz ve sahibin verisini göremez
+    expect((await post(s, 'davet', {}, r.json.token as string)).status).toBe(403)
+    await post(s, 'gonder', { changes: [{ c: 'events', i: 'sahibin', d: 'QUJD', u: Date.now() }] }, admin)
+    expect(((await post(s, 'al', { since: 0 }, r.json.token as string)).json.changes as unknown[]).length).toBe(0)
+  })
+
+  it('giriş şifreli veri anahtarını döner; parola değiştirmek mevcut parolayı ister ve diğer oturumları kapatır', async () => {
+    const g = await post(s, 'giris', { user: 'ogretmen', auth: AUTH, device: 'Tablet' })
+    expect(g.json.wrap).toBe(WRAP)
+    const tablet = g.json.token as string
+    const NEW = 'e'.repeat(64)
+    expect((await post(s, 'parola', { current: 'f'.repeat(64), salt: account.salt, kdf: account.kdf, auth: NEW, wrap: 'WU5FVw==' }, admin)).status).toBe(403)
+    const ok = await post(s, 'parola', { current: AUTH, salt: account.salt, kdf: account.kdf, auth: NEW, wrap: 'WU5FVw==' }, admin)
+    expect(ok.status).toBe(200)
+    expect(ok.json.closed).toBeGreaterThanOrEqual(1)
+    expect((await post(s, 'al', { since: 0 }, tablet)).status).toBe(401)
+    expect((await post(s, 'al', { since: 0 }, admin)).status).toBe(200)
+    expect((await post(s, 'giris', { user: 'ogretmen', auth: AUTH })).status).toBe(403)
+    const again = await post(s, 'giris', { user: 'ogretmen', auth: NEW })
+    expect(again.json.wrap).toBe('WU5FVw==')
+  })
+
+  it('kurtarma anahtarı: yanlışsa veri anahtarı verilmez; doğruysa yeni parola belirlenir, tüm oturumlar kapanır', async () => {
+    expect((await post(s, 'kurtar-on', { user: 'meslektas', rauth: 'f'.repeat(64) })).status).toBe(403)
+    expect((await post(s, 'kurtar-on', { user: 'olmayan', rauth: RAUTH })).status).toBe(403)
+    const pre = await post(s, 'kurtar-on', { user: 'meslektas', rauth: RAUTH })
+    expect(pre.json.rwrap).toBe(account.rwrap)
+    const old = (await post(s, 'giris', { user: 'meslektas', auth: AUTH })).json.token as string
+    const NEW = '1'.repeat(64)
+    expect((await post(s, 'kurtar', { user: 'meslektas', rauth: 'f'.repeat(64), salt: account.salt, kdf: account.kdf, auth: NEW, wrap: WRAP })).status).toBe(403)
+    const r = await post(s, 'kurtar', { user: 'meslektas', rauth: RAUTH, salt: account.salt, kdf: account.kdf, auth: NEW, wrap: WRAP, device: 'Yeni telefon' })
+    expect(r.status).toBe(200)
+    expect((await post(s, 'al', { since: 0 }, old)).status).toBe(401)
+    expect((await post(s, 'al', { since: 0 }, r.json.token as string)).status).toBe(200)
+    // Kurtarma anahtarı yenilenince eskisi geçersiz olur (mevcut parola gerekir)
+    const t = r.json.token as string
+    expect((await post(s, 'kurtarma-yenile', { current: AUTH, rauth: '2'.repeat(64), rwrap: WRAP }, t)).status).toBe(403)
+    expect((await post(s, 'kurtarma-yenile', { current: NEW, rauth: '2'.repeat(64), rwrap: WRAP }, t)).status).toBe(200)
+    expect((await post(s, 'kurtar-on', { user: 'meslektas', rauth: RAUTH })).status).toBe(403)
+  }, 30_000)
+})
+
+describe('sunucu dosyaları', () => {
+  it('.htaccess yalnızca api.php ve index.html\'e izin verir, PHP form ayrıştırıcısını kapatır', () => {
+    const h = readFileSync(join(__dirname, '.htaccess'), 'utf8')
+    expect(h).toMatch(/<FilesMatch "\.">[\s\S]*Require all denied/)
+    expect(h).toContain('^(api\\.php|index\\.html)$')
+    expect(h).toContain('Options -Indexes')
+    const ini = readFileSync(join(__dirname, '.user.ini'), 'utf8')
+    for (const k of ['enable_post_data_reading = Off', 'file_uploads = Off', 'allow_url_fopen = Off', 'expose_php = Off', 'display_errors = Off']) expect(ini).toContain(k)
+  })
+})
+
+describe.skipIf(!hasPhp)('uygulama ↔ sunucu: uçtan uca hesap akışı', () => {
+  it('hesap aç → giriş → parola değiştir → kurtarma anahtarıyla yeni parola: veri anahtarı hep aynı, sunucu görmez', async () => {
+    const s = await startServer()
+    try {
+      await fetch(s.url)
+      const server = s.url
+      const { cfg, recoveryKey } = await createAccount(server, 'Öğretmen', 'mavi kalem 3 sabah', 'Telefon', code(s))
+      expect(isRecoveryKey(recoveryKey)).toBe(true)
+      expect(cfg.admin).toBe(true)
+      const secret = await seal('{"name":"Ayşe Yılmaz"}', cfg.encKey, 'students\u0001a')
+
+      const tablet = await login(server, 'öğretmen', 'mavi kalem 3 sabah', 'Tablet')
+      expect(tablet.encKey).toBe(cfg.encKey)
+      await expect(login(server, 'öğretmen', 'yanlış parola 123', 'Tablet')).rejects.toThrow(/yanlış/)
+
+      await changePassword(cfg, 'mavi kalem 3 sabah', 'yeşil defter 7 akşam')
+      await expect(login(server, 'öğretmen', 'mavi kalem 3 sabah', 'X')).rejects.toThrow()
+      expect((await login(server, 'öğretmen', 'yeşil defter 7 akşam', 'X')).encKey).toBe(cfg.encKey)
+
+      // Parola unutuldu: kurtarma anahtarı (küçük harf ve tiresiz de olur) ile yeni parola
+      const rec = await recoverAccount(server, 'öğretmen', recoveryKey.toLowerCase().replace(/-/g, ''), 'kırmızı silgi 9 öğle', 'Yeni telefon')
+      expect(rec.encKey).toBe(cfg.encKey)
+      expect(await open(secret, rec.encKey, 'students\u0001a')).toContain('Ayşe')
+      await expect(recoverAccount(server, 'öğretmen', 'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA', 'baska parola 12345', 'X')).rejects.toThrow()
+
+      // Yeni kurtarma anahtarı: eskisi artık çalışmaz
+      const rk2 = await renewRecoveryKey(rec, 'kırmızı silgi 9 öğle')
+      expect(rk2).not.toBe(recoveryKey)
+      await expect(recoverAccount(server, 'öğretmen', recoveryKey, 'baska parola 12345', 'X')).rejects.toThrow()
+
+      // Sunucu dosyasında ne veri anahtarı ne parola ne kurtarma anahtarı düz hâlde bulunur
+      const vdir = join(s.dir, 'veri')
+      const blob = readdirSync(vdir).filter((f) => f.startsWith('ders-')).map((f) => readFileSync(join(vdir, f)).toString('latin1')).join('')
+      for (const x of [cfg.encKey, recoveryKey.replace(/-/g, ''), rk2.replace(/-/g, ''), 'kalem', 'silgi']) expect(blob).not.toContain(x)
+    } finally {
+      s.proc.kill()
+    }
+  }, 60_000)
 })

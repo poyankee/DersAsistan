@@ -26,7 +26,7 @@ export default function Intro({ onDone, onImport, onStudent }: { onDone: () => v
 
         <label className="field">
           <span>Adınız <small className="muted">(ana sayfadaki selamlama)</small></span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ör. Poyraz" />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ör. Ayşe" />
         </label>
 
         <div className="field">

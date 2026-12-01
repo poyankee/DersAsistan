@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { applyRecords, deriveKeys, digest, normalizeServer, open, recKey, seal, toRecords } from './sync'
+import { applyRecords, deriveKeys, digest, isRecoveryKey, newRecoveryKey, normalizeServer, open, passwordProblem, recKey, seal, toRecords } from './sync'
 import { emptyData } from './schema'
 import type { AppData } from './types'
 
@@ -85,5 +85,19 @@ describe('çakışma adı', () => {
     const { conflictLabel, recKey } = await import('./sync')
     expect(conflictLabel(recKey('tasks', 'x'), JSON.stringify({ title: 'Karne' }))).toBe('Görev: Karne')
     expect(conflictLabel(recKey('settings', 'x'), '{}')).toBe('Ayar')
+  })
+})
+
+describe('hesap güvenliği', () => {
+  it('kurtarma anahtarı 24 karakter, karışık harf yok, her seferinde farklı', () => {
+    const a = newRecoveryKey()
+    expect(a).toMatch(/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){5}$/)
+    expect(newRecoveryKey()).not.toBe(a)
+    expect(isRecoveryKey(a.toLowerCase().replace(/-/g, ' '))).toBe(true)
+    expect(isRecoveryKey('ABCD-EFGH')).toBe(false)
+  })
+  it('zayıf parolalar reddedilir, uzun cümle kabul edilir', () => {
+    for (const p of ['kisa', '1234567890123', 'aaaaaaaaaaaa', 'Parola2024!', 'qwerty123456', 'Galatasaray1905', 'ogretmen2024x']) expect(passwordProblem(p, 'ogretmen'), p).not.toBeNull()
+    for (const p of ['mavi kalem 3 sabah', 'benim parolam çok uzun', 'Kd9!xq2Lm#']) expect(passwordProblem(p, 'ogretmen'), p).toBeNull()
   })
 })

@@ -27,6 +27,7 @@ export const CHANGELOG: { version: string; items: string[] }[] = [
       'Listelerde tek tip tarih: Bugün, Yarın, 17 Ara Pzt',
       'Daha hızlı açılış: sayfalar ayrı yüklenir; tek yazı tipi; widget verisi seyrek yazılır',
       'Bu sürüm bir kez APK güncellemesi ister (yeni simge ve açılış ekranı için)',
+      'Düzeltme: Android 8–11\'de açılış ekranı yüzünden uygulamanın açılmaması giderildi',
     ],
   },
   {

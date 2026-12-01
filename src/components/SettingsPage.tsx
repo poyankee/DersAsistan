@@ -1,3 +1,4 @@
+import { takeIntent } from '../lib/intents'
 import { useRef, useState } from 'react'
 import { backupShareState, setBackupReminder, shareBackup } from '../lib/backupReminder'
 import { Bell, Share2, CalendarDays, ChevronLeft, ChevronRight, Database, Download, LayoutDashboard, LifeBuoy, Lock, Palette, RefreshCw, Sparkles, Upload, type LucideIcon } from 'lucide-react'
@@ -22,7 +23,7 @@ export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [icsOpen, setIcsOpen] = useState(false)
   // Masaüstünde ilk bölüm açık gelir; telefonda önce bölüm listesi görünür
-  const [section, setSection] = useState<Section | null>(() => (window.matchMedia('(max-width: 720px)').matches ? null : 'genel'))
+  const [section, setSection] = useState<Section | null>(() => (takeIntent('account') ? 'hesap' : window.matchMedia('(max-width: 720px)').matches ? null : 'genel'))
   const pick = (x: Section | null) => {
     setSection(x)
     document.querySelector('.content')?.scrollTo({ top: 0 })

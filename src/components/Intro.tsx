@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarDays, Upload, UserPlus } from 'lucide-react'
+import { CalendarDays, Cloud, Upload, UserPlus } from 'lucide-react'
 import type { SceneId } from '../lib/scenes'
 import { SCENES } from '../lib/scenes'
 import { setData, useData } from '../lib/store'
@@ -9,7 +9,7 @@ import Landscape from './Landscape'
  * İlk açılış: kısa kurulum. Adınız ve tema tek ekranda; isterseniz kurum programını yükleyerek
  * ya da ilk öğrencinizi ekleyerek başlarsınız. "Başlayalım" her an kurulumu bitirir.
  */
-export default function Intro({ onDone, onImport, onStudent }: { onDone: () => void; onImport?: () => void; onStudent?: () => void }) {
+export default function Intro({ onDone, onImport, onStudent, onLogin }: { onDone: () => void; onImport?: () => void; onStudent?: () => void; onLogin?: () => void }) {
   const data = useData()
   const [name, setName] = useState(data.settings.userName ?? '')
   const scene = (data.settings.scene && data.settings.scene !== 'klasik' && data.settings.scene !== 'otomatik' ? data.settings.scene : 'gunbatimi') as SceneId
@@ -50,6 +50,7 @@ export default function Intro({ onDone, onImport, onStudent }: { onDone: () => v
         <div className="field">
           <span>Nasıl başlamak istersiniz?</span>
           <div className="intro-start">
+            {onLogin && <button className="choice" onClick={() => finish(onLogin)}><Cloud size={20} /><b>Hesabımla giriş yap</b><small>Başka cihazda kullanıyorsanız verileriniz gelsin</small></button>}
             {onImport && <button className="choice" onClick={() => finish(onImport)}><Upload size={20} /><b>Kurum ders programını yükle</b><small>Excel dosyasından tüm haftalık program</small></button>}
             {onStudent && <button className="choice" onClick={() => finish(onStudent)}><UserPlus size={20} /><b>İlk öğrencimi ekle</b><small>Özel ders öğrencisi ve ücreti</small></button>}
             <button className="choice" onClick={() => finish()}><CalendarDays size={20} /><b>Boş takvimle başla</b><small>Her şeyi sonra ekleyebilirsiniz</small></button>

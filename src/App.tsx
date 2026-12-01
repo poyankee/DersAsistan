@@ -1,3 +1,4 @@
+import { DEFAULT_SERVER } from './lib/sync'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { BarChart3, NotebookPen, PanelLeftClose, PanelLeftOpen, CalendarDays, CalendarPlus, GraduationCap, Home, LayoutGrid, ListTodo, Plus, School, Search, Settings, UserRound, Users, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -414,7 +415,7 @@ export default function App() {
       <Toasts />
       <UpdateBanner />
       {!data.settings.introSeen && data.events.length === 0 && data.students.length === 0 && (
-        <Intro onDone={() => undefined} onImport={() => { requestIntent('import-schedule'); go('takvim') }} onStudent={() => { requestIntent('new-student'); go('ozel') }} />
+        <Intro onDone={() => undefined} onImport={() => { requestIntent('import-schedule'); go('takvim') }} onStudent={() => { requestIntent('new-student'); go('ozel') }} onLogin={DEFAULT_SERVER ? () => { requestIntent('account'); go('ayarlar') } : undefined} />
       )}
       {locked && data.settings.lock && <LockScreen lock={data.settings.lock} onUnlock={() => setLocked(false)} />}
     </div>

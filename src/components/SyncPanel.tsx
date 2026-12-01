@@ -245,6 +245,7 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
   const data = useData()
   const [mode, setMode] = useState<Mode>('giris')
   const [server, setServer] = useState(DEFAULT_SERVER)
+  const [customServer, setCustomServer] = useState(!DEFAULT_SERVER)
   const [user, setUser] = useState('')
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
@@ -316,7 +317,7 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
         <button role="tab" className={mode === 'giris' ? 'active' : ''} onClick={() => { setMode('giris'); setError('') }}>Giriş yap</button>
         <button role="tab" className={mode === 'kayit' ? 'active' : ''} onClick={() => { setMode('kayit'); setError('') }}>Hesap oluştur</button>
       </div>
-      {!DEFAULT_SERVER && (
+      {customServer && (
         <label className="field"><span>Sunucu adresi</span>
           <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="ör. api.alanadiniz.com" inputMode="url" autoCapitalize="none" autoCorrect="off" />
           <small className="muted"><button className="link-btn" onClick={() => openExternal(GUIDE)}>Sunucu kurulum kılavuzu</button></small>
@@ -346,6 +347,7 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
       <button className="btn primary" disabled={!!busy || !user.trim() || !password} onClick={submit}>{label}</button>
       {mode === 'giris' && <button className="link-btn small" style={{ marginLeft: 12 }} onClick={() => { setMode('kurtar'); setError('') }}>Parolamı unuttum</button>}
       {mode === 'kurtar' && <button className="link-btn small" style={{ marginLeft: 12 }} onClick={() => setMode('giris')}>Girişe dön</button>}
+      {!customServer && <p className="muted small"><button className="link-btn" onClick={() => { setCustomServer(true); setServer('') }}>Başka bir sunucu kullan</button></p>}
       {busy && <p className="muted small">{busy}</p>}
       {warn && <p className="warn-text small">{warn}</p>}
       {error && <div className="error small">{error}</div>}

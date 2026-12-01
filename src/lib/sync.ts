@@ -280,7 +280,7 @@ const loadMeta = async () => (await load<SyncMeta>(META_KEY)) ?? { rev: 0, snap:
 // veriler yeniden şifrelenmez; parola unutulursa kurtarma anahtarıyla yeni parola belirlenir.
 
 /** Uygulamanın bağlandığı sunucu. Boşsa Ayarlar'da adres alanı görünür. */
-export const DEFAULT_SERVER = ''
+export const DEFAULT_SERVER = 'https://api.poyrazdogan.com/api.php'
 /** Kurtarma anahtarı yüksek rastgelelikte olduğundan daha az tekrar yeterli */
 const ITER_RECOVERY = 100_000
 const RK_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

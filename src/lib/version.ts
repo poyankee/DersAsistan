@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.24'
+export const APP_VERSION = '0.25'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -12,6 +12,13 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
 export const NATIVE_LEVEL = 4
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.25',
+    items: [
+      'Hesap sunucusu hazır: Ayarlar → Hesap ve eşitleme\'de artık adres yazmadan giriş yapılır',
+      'İlk açılışta "Hesabımla giriş yap" seçeneği (başka cihazdaki verileriniz gelsin)',
+    ],
+  },
   {
     version: '0.24',
     items: [

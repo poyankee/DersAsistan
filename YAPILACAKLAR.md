@@ -1,8 +1,14 @@
 # Yapılacaklar
 
 ## Sıradaki adımlar
-- [ ] Seçilmeyi bekleyen öneriler: D. iptal nedeni ve istatistiği, F. aylık harcama hedefi (B, C, E yapıldı)
-- [ ] Gerçek telefonda deneme geri bildirimi (takvim hissi, widget, bildirimler, kısayollar)
+- [ ] **Açılış (yükleme) ekranı yeniden tasarım — ayrıca ele alınacak**: her temaya özel açılış
+  (Gün batımı, Sonbahar, Orman, Kış, Çayır, Lavanta, Gece kendi renkleri ve manzarasıyla); şu anki sade
+  tasarım beğenilmedi. Android açılış ekranıyla uyum korunmalı (son çökmeden ders: açılışa dokunan
+  her değişiklik ayrıca dikkatle denenir).
+- [ ] F. Aylık harcama hedefi (kategoriye göre sınır, aşınca uyarı)
+- [ ] Ders Defteri'nden veliye WhatsApp mesajı (konu + ödev, tek dokunuş)
+- [ ] Sunucu ve kayıt sistemi (eşitleme sunucusu hazır, kurulum bekliyor)
+- [ ] docs/SONRA.md: veri şeması temizliği, uzaktan hata raporu
 
 ### Seçilmedi (v0.6 sonrası öneriler: ders modu, mesaj şablonları vb.)
 - [ ] 1. **Ders modu**: derse girince tam ekran sayaç (kalan süre), tek dokunuşla hızlı not; süre bitince ders sonu ekranı kendiliğinden açılır

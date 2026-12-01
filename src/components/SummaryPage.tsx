@@ -6,7 +6,7 @@ import { eventTitle, useData } from '../lib/store'
 import FinanceKpis from './FinanceKpis'
 import { payNoteText, studentFinance } from '../lib/finance'
 import IncomePanel from './IncomePanel'
-import { CashReport, CostReport, StudentReport } from './Reports'
+import { CancelReport, CashReport, CostReport, StudentReport } from './Reports'
 import { addMonths, formatDMY, monthLabel, startOfMonth, todayISO } from '../lib/date'
 import { money } from '../lib/util'
 
@@ -26,6 +26,8 @@ export default function SummaryPage() {
       {tab === 'dersler' && (
         <>
           <StudentReport />
+          <h3 className="report-sep">İptaller</h3>
+          <CancelReport />
           <h3 className="report-sep">Aylık özet</h3>
           <MonthlySummary />
         </>

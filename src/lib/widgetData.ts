@@ -36,12 +36,12 @@ export function widgetPayload(d: AppData): string {
         sub = 'Özel ders'
       }
       if (e.status === 'cancelled') sub = 'İptal'
-      return { date: e.date, start: e.start, end: e.end, status: e.status, title, sub, color: eventColor(d, e) }
+      return { id: e.id, date: e.date, start: e.start, end: e.end, status: e.status, title, sub, color: eventColor(d, e) }
     })
   const tasks = d.tasks
     .filter((t) => !t.done && (!t.due || t.due <= from))
     .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))
-    .map((t) => ({ title: t.title, late: !!t.due && t.due < from }))
+    .map((t) => ({ id: t.id, title: t.title, late: !!t.due && t.due < from }))
   // v3: temanın renkleri, hatırlatmalar ve geri sayım (diğer widget'lar için)
   const sc = activeScene(d.settings.scene, from)
   const a = sc ?? accentOf(d.settings.accent)

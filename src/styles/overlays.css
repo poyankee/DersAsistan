@@ -47,3 +47,4 @@ details summary { cursor: pointer; color: var(--primary); font-weight: 550; }
 .action-grid button:disabled { opacity: .4; }
 .mini-date { border: 1px solid var(--line); border-radius: 20px; padding: 3px 10px; background: var(--surface); font-size: 13px; }
 
+.cancel-why { margin: 10px 0 4px; display: flex; flex-direction: column; gap: 6px; }

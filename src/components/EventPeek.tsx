@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CANCEL_REASONS } from '../lib/cancel'
 import { Ban, CalendarSearch, Clock, FolderOpen, Pencil, RotateCcw } from 'lucide-react'
 import type { CalEvent } from '../lib/types'
 import { deleteEvents, eventColor, eventTitle, saveEvents, useData } from '../lib/store'
@@ -40,7 +41,7 @@ export default function EventPeek({ ev, onClose, onEdit, onOpenFile }: {
 
   const toggleCancel = () => {
     const before = { ...e }
-    saveEvents([{ ...e, status: cancelled ? 'planned' : 'cancelled' }])
+    saveEvents([{ ...e, status: cancelled ? 'planned' : 'cancelled', cancelReason: undefined }])
     showToast(cancelled ? `${eventTitle(data, e)} geri açıldı` : `${eventTitle(data, e)} iptal edildi`, [{ label: 'Geri al', run: () => saveEvents([before]) }])
     // İptalden sonra kart açık kalır: telafi planlanabilir
     if (cancelled || e.kind === 'diger') onClose()
@@ -69,6 +70,16 @@ export default function EventPeek({ ev, onClose, onEdit, onOpenFile }: {
             <span className="muted">{last.id === e.id ? 'Bu derste' : `Son ders (${formatDMYDay(last.date)})`}:</span> {last.topic}
             {last.homework ? <span className="muted"> · Ödev: {last.homework}</span> : null}
           </p>
+        )}
+        {cancelled && e.kind !== 'diger' && (
+          <div className="cancel-why">
+            <span className="muted small">Neden iptal edildi?</span>
+            <div className="chips">
+              {CANCEL_REASONS.map((r) => (
+                <button key={r} className={'chip' + (e.cancelReason === r ? ' sel' : '')} onClick={() => saveEvents([{ ...e, cancelReason: e.cancelReason === r ? undefined : r }])}>{r}</button>
+              ))}
+            </div>
+          </div>
         )}
         <div className="peek-actions">
           {cancelled && e.kind !== 'diger' && makeups.length === 0 && <button className="peek-btn primary" onClick={() => setMakeup(true)}><CalendarSearch size={18} /><span>Telafi planla</span></button>}

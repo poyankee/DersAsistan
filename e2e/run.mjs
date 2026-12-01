@@ -738,6 +738,20 @@ test('geri sayım kartı: ileri tarihli görev ve tek seferlik etkinlik; gece se
   await p2.close()
 })
 
+test('iptal nedeni seçilir ve Raporlar → Dersler\'de görünür', async (browser) => {
+  const { page, errors, nav } = await open(browser)
+  await seed(page)
+  await page.waitForSelector('.home-grid')
+  await page.locator('.tl-item').first().click()
+  await page.locator('.peek-btn', { hasText: 'İptal et' }).click()
+  await page.locator('.cancel-why .chip', { hasText: 'Hastalık' }).click()
+  await page.keyboard.press('Escape')
+  await nav('Raporlar')
+  const text = await page.locator('.page').innerText()
+  assert.match(text, /İptaller[\s\S]*Hastalık[\s\S]*Gül/)
+  assert.deepEqual(errors, [])
+})
+
 await waitForServer()
 const browser = await chromium.launch()
 let failed = 0

@@ -21,6 +21,7 @@ import LockScreen from './components/LockScreen'
 import Intro from './components/Intro'
 import { requestIntent } from './lib/intents'
 import { maybeRemindBackup } from './lib/backupReminder'
+import { applyWidgetActions } from './lib/widgetActions'
 import { getPref, setPref, setPrefJson } from './lib/prefs'
 import { showToast } from './lib/toast'
 import { fromMinutes, nowHM, toMinutes, todayISO } from './lib/date'
@@ -96,6 +97,18 @@ export default function App() {
   }, [])
 
   // Açılıştan kısa süre sonra diğer sayfaları arka planda hazırla (ilk geçişte bekleme olmasın)
+  // Widget'ta tiklenen görevler: açılışta ve uygulama öne gelince işlenir
+  useEffect(() => {
+    const run = () => void applyWidgetActions()
+    const t = setTimeout(run, 1200)
+    const onVis = () => !document.hidden && run()
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      clearTimeout(t)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [])
+
   useEffect(() => {
     const b = setTimeout(maybeRemindBackup, 6000)
     const t = setTimeout(() => {

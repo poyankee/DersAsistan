@@ -33,6 +33,7 @@ export function openExternal(url: string) {
 interface WidgetBridgePlugin {
   refresh(): Promise<void>
   setSystemBars(o: { color: string; light: boolean }): Promise<void>
+  takeActions(): Promise<{ actions: { type: string; id: string; at: number }[] }>
   print(o: { name: string; landscape?: boolean }): Promise<void>
 }
 let widgetBridge: WidgetBridgePlugin | null = null
@@ -76,6 +77,17 @@ export function setSystemBars(color: string, light: boolean) {
     widgetBridge.setSystemBars({ color, light }).catch(() => undefined)
   } catch {
     /* önemsiz */
+  }
+}
+
+/** Widget'tan yapılan işlemleri alır (ör. görev tamamlandı); eski APK'larda boş döner */
+export async function takeWidgetActions(): Promise<{ type: string; id: string; at: number }[]> {
+  if (!isNative) return []
+  try {
+    if (!widgetBridge) widgetBridge = registerPlugin<WidgetBridgePlugin>('WidgetBridge')
+    return (await widgetBridge.takeActions()).actions ?? []
+  } catch {
+    return []
   }
 }
 

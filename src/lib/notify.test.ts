@@ -24,8 +24,15 @@ describe('bildirim planı', () => {
     expect(titles).toContain('15 dk sonra: Özel: Ayşe')
     expect(titles.some((t) => t.startsWith('Ders bitti'))).toBe(false)
     expect(titles).toContain('Ödeme günü: Ayşe')
-    expect(titles).toContain('Bugünkü görev')
+    // Sabah özeti açıkken (varsayılan) görev ayrı bildirim değil, özetin içinde
+    expect(titles).not.toContain('Bugünkü görev')
+    const morning = list.find((p) => p.body.includes('Yazılıları oku'))!
+    expect(morning.title).toBe('Günaydın! Bugün 1 ders')
+    expect(morning.at.getHours() * 60 + morning.at.getMinutes()).toBe(7 * 60 + 30)
     expect(titles).toContain('Yarın sınav: 8-H yazılı')
+    // Sabah özeti kapalıyken görev ayrı bildirilir
+    const off = planNotifications({ ...on, settings: { ...on.settings, notify: { ...on.settings.notify!, morning: '' } } }, new Date(Date.parse(t + 'T06:00:00')))
+    expect(off.map((p) => p.title)).toContain('Bugünkü görev')
     const before = list.find((p) => p.title.startsWith('15 dk'))!
     expect(before.at.getHours() * 60 + before.at.getMinutes()).toBe(16 * 60 + 45)
   })

@@ -12,6 +12,8 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.webkit.WebView;
 
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -27,6 +29,18 @@ public class WidgetBridge extends Plugin {
             call.resolve();
         } catch (Exception e) {
             call.reject("Widget yenilenemedi", e);
+        }
+    }
+
+    /** Widget'tan yapılan işlemleri (ör. görev tamamlandı) uygulamaya verir ve sırayı boşaltır */
+    @PluginMethod
+    public void takeActions(PluginCall call) {
+        try {
+            JSObject r = new JSObject();
+            r.put("actions", new JSArray(Widgets.takeActions(getContext())));
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("Widget işlemleri okunamadı", e);
         }
     }
 

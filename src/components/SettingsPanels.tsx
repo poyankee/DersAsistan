@@ -148,7 +148,13 @@ export function NotifyPanel() {
               {[[-1, 'Kapalı'], [0, 'Sadece son gün'], [1, '1 gün önce'], [2, '2 gün önce'], [3, '3 gün önce']].map(([v, l]) => <button key={v} className={'chip' + ((n.billDays ?? 1) === v ? ' sel' : '')} onClick={() => set({ billDays: v as number })}>{l}</button>)}
             </div>
           </div>
-          <label className="check"><input type="checkbox" checked={n.tasks} onChange={(e) => set({ tasks: e.target.checked })} /> Görevler (son gün, 08:30)</label>
+          <div className="field">
+            <span>Sabah özeti: günün dersleri, görevleri, sınavları ve yaklaşan teslimler tek bildirimde</span>
+            <div className="chips">
+              {[['', 'Kapalı'], ['06:30', '06:30'], ['07:00', '07:00'], ['07:30', '07:30'], ['08:00', '08:00'], ['08:30', '08:30']].map(([v, l]) => <button key={l} className={'chip' + ((n.morning ?? '') === v ? ' sel' : '')} onClick={() => set({ morning: v })}>{l}</button>)}
+            </div>
+          </div>
+          <label className="check"><input type="checkbox" checked={n.tasks} onChange={(e) => set({ tasks: e.target.checked })} /> Görevler {n.morning ? '(sabah özetinde)' : '(son gün, 08:30)'}</label>
           <label className="check"><input type="checkbox" checked={n.exams} onChange={(e) => set({ exams: e.target.checked })} /> Sınavlar (bir gün önce, 19:00)</label>
           {isNative && <button className="btn small" onClick={() => testNotification()}>Deneme bildirimi gönder</button>}
         </div>

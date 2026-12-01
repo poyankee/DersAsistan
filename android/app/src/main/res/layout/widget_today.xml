@@ -565,10 +565,13 @@
         android:visibility="gone">
 
         <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/widget_check" />
+            android:id="@+id/w_task_done"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="-6dp"
+            android:contentDescription="Görevi tamamla"
+            android:padding="5dp"
+            android:src="@drawable/ic_w_circle" />
 
         <TextView
             android:id="@+id/w_tasks_text"

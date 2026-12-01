@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.Calendar;
@@ -115,6 +116,47 @@ final class Widgets {
         } catch (Exception e) {
             return iso;
         }
+    }
+
+    static final String ACTIONS = "widget-actions";
+
+    /** Widget'tan gelen işlemi sıraya ekler (ör. görev tamamlandı); uygulama açılınca uygulanır */
+    static synchronized void queueAction(Context context, String type, String id) {
+        try {
+            SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            JSONArray arr = new JSONArray(p.getString(ACTIONS, "[]"));
+            JSONObject o = new JSONObject();
+            o.put("type", type);
+            o.put("id", id);
+            o.put("at", System.currentTimeMillis());
+            arr.put(o);
+            p.edit().putString(ACTIONS, arr.toString()).apply();
+        } catch (Exception ignored) {
+            // sıraya yazılamazsa işlem uygulamada yapılır
+        }
+    }
+
+    /** Sırada bekleyen işlemlerin kimlikleri (widget'ı çizerken gizlemek için) */
+    static java.util.Set<String> pendingIds(Context context, String type) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try {
+            JSONArray arr = new JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ACTIONS, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null && type.equals(o.optString("type"))) out.add(o.optString("id"));
+            }
+        } catch (Exception ignored) {
+            // bozuk liste: boş say
+        }
+        return out;
+    }
+
+    /** Bekleyen işlemleri verir ve sırayı boşaltır */
+    static synchronized String takeActions(Context context) {
+        SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String raw = p.getString(ACTIONS, "[]");
+        p.edit().remove(ACTIONS).apply();
+        return raw;
     }
 
     private static boolean has(Context context, Class<?> cls) {

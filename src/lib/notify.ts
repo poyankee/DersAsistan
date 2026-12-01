@@ -1,12 +1,14 @@
 import type { AppData, NotifySettings } from './types'
 import { addDays, fromISO, toMinutes, todayISO } from './date'
-import { eventTitle } from './store'
+import { eventTitle, lessonName } from './store'
+import { isOff } from './status'
+import { countdownItems } from './countdown'
 import { studentFinance } from './finance'
 import { isNative } from './native'
 import { money } from './util'
 import { billsForMonth } from './bills'
 
-export const DEFAULT_NOTIFY: NotifySettings = { enabled: false, before: 15, after: true, payments: true, tasks: true, exams: true, billDays: 1 }
+export const DEFAULT_NOTIFY: NotifySettings = { enabled: false, before: 15, after: true, payments: true, tasks: true, exams: true, billDays: 1, morning: '07:30' }
 
 export function notifySettings(d: AppData): NotifySettings {
   return { ...DEFAULT_NOTIFY, ...(d.settings.notify ?? {}) }
@@ -74,7 +76,15 @@ export function planNotifications(d: AppData, now = new Date()): Planned[] {
       }
     }
   }
-  if (o.tasks) {
+  // Sabah özeti: günün dersleri, görevleri, sınavları ve yaklaşan teslimler tek bildirimde
+  if (o.morning) {
+    for (let i = 0; i <= 7; i++) {
+      const day = addDays(today, i)
+      const text = morningSummary(d, day)
+      if (text) out.push({ id: hashId('m' + day), at: at(day, o.morning), title: text.title, body: text.body, extra: { type: 'today' } })
+    }
+  }
+  if (o.tasks && !o.morning) {
     for (const t of d.tasks) {
       if (t.done || !t.due || t.due < today || t.due > until) continue
       out.push({ id: hashId('t' + t.id + t.due), at: at(t.due, '08:30'), title: 'Bugünkü görev', body: t.title, extra: { type: 'today' } })
@@ -91,6 +101,23 @@ export function planNotifications(d: AppData, now = new Date()): Planned[] {
     .filter((p) => p.at.getTime() > now.getTime() + 30_000)
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .slice(0, 60)
+}
+
+/** Bir günün sabah özeti; söylenecek bir şey yoksa null */
+export function morningSummary(d: AppData, day: string): { title: string; body: string } | null {
+  const lessons = d.events.filter((e) => e.date === day && e.kind !== 'diger' && !isOff(e)).sort((a, b) => a.start.localeCompare(b.start))
+  const personal = d.events.filter((e) => e.date === day && e.kind === 'diger' && !isOff(e))
+  const tasks = d.tasks.filter((t) => !t.done && t.due === day)
+  const exams = d.exams.filter((x) => x.date === day)
+  const soon = countdownItems(d, day, 5).filter((c) => c.days > 0 && c.days <= 3)
+  if (!lessons.length && !personal.length && !tasks.length && !exams.length && !soon.length) return null
+  const title = lessons.length ? `Günaydın! Bugün ${lessons.length} ders` : personal.length ? `Günaydın! Bugün ${personal.length} etkinlik` : 'Günaydın!'
+  const parts: string[] = []
+  if (lessons.length) parts.push(`İlk ders ${lessons[0].start} · ${lessonName(d, lessons[0])}`)
+  if (exams.length) parts.push(exams.length === 1 ? `Sınav: ${exams[0].title}` : `${exams.length} sınav`)
+  if (tasks.length) parts.push(tasks.length === 1 ? `Görev: ${tasks[0].title}` : `${tasks.length} görev bugün bitmeli`)
+  for (const c of soon.slice(0, 2)) parts.push(`${c.title}: ${c.days} gün kaldı`)
+  return { title, body: parts.join(' · ') }
 }
 
 let lastSig = ''

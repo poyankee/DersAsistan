@@ -1,7 +1,7 @@
 {
   "name": "ders-asistan",
   "private": true,
-  "version": "0.21.0",
+  "version": "0.22.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "test": "vitest run",
     "lint": "eslint src",
     "e2e": "node e2e/run.mjs",
-    "visual": "node e2e/visual.mjs"
+    "visual": "node e2e/visual.mjs",
+    "contrast": "node e2e/contrast.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { cancelStats } from '../lib/cancel'
 import { Download } from 'lucide-react'
 import type { AppData, CalEvent } from '../lib/types'
 import { useData } from '../lib/store'
@@ -279,6 +280,59 @@ export function CostReport() {
         </div>
       )}
       <p className="muted small">Masraf: öğrenci dosyasında "Ders başı masraf (yol, materyal)" alanından. Kurum için Gelirlerim'de "kurum" işaretli alınanlar kullanılır; yoksa Ayarlar'daki saat ücreti.</p>
+    </div>
+  )
+}
+
+/* ---------------- İptaller ---------------- */
+
+/** Kim, ne sıklıkla, hangi nedenle iptal etti (bu ay / son 3 ay / bu yıl) */
+export function CancelReport() {
+  const data = useData()
+  const today = todayISO()
+  const [range, setRange] = useState<'ay' | '3ay' | 'yil'>('3ay')
+  const from = range === 'ay' ? startOfMonth(today) : range === '3ay' ? addMonths(startOfMonth(today), -2) : `${today.slice(0, 4)}-01-01`
+  const s = useMemo(() => cancelStats(data, from, today), [data, from, today])
+  const reasons = Object.entries(s.byReason).sort((a, b) => b[1] - a[1])
+  const max = Math.max(1, ...reasons.map((r) => r[1]))
+  return (
+    <div>
+      <div className="page-head">
+        <div className="seg small inline-seg">
+          {([['ay', 'Bu ay'], ['3ay', 'Son 3 ay'], ['yil', 'Bu yıl']] as const).map(([k, l]) => <button key={k} className={range === k ? 'active' : ''} onClick={() => setRange(k)}>{l}</button>)}
+        </div>
+        <div className="spacer" />
+        <span className="muted small">{s.total} iptal</span>
+      </div>
+      {s.total === 0 ? <p className="muted">Bu dönemde iptal edilen ders yok.</p> : (
+        <>
+          <div className="hbars cat-bars" aria-label="Nedenlere göre iptaller">
+            {reasons.map(([r, n]) => (
+              <div key={r} className="hbar-row" title={`${r}: ${n}`}>
+                <span className="hbar-label">{r}</span>
+                <span className="hbar-track"><span className="hbar-fill" style={{ width: `${(n / max) * 100}%` }} /></span>
+                <span className="hbar-val">{n}</span>
+              </div>
+            ))}
+          </div>
+          <div className="table-wrap">
+            <table className="table count-table">
+              <thead><tr><th>Öğrenci / sınıf</th><th>İptal</th><th>Oran</th><th>Nedenler</th></tr></thead>
+              <tbody>
+                {s.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td className="nowrap"><i className="dot" style={{ background: r.color }} />{r.name}</td>
+                    <td><b>{r.total}</b></td>
+                    <td className={r.total / r.lessons >= 0.25 ? 'warn-text' : ''}>%{Math.round((r.total / r.lessons) * 100)}</td>
+                    <td className="small">{Object.entries(r.byReason).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} (${n})`).join(', ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted small">Neden, iptal edilen derse dokununca açılan kartta seçilir. Oran: dönemdeki derslerin yüzde kaçı iptal edildi.</p>
+        </>
+      )}
     </div>
   )
 }

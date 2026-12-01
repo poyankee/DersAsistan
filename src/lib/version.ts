@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.21'
+export const APP_VERSION = '0.22'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -9,9 +9,19 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
  * UpdaterPlugin.NATIVE_LEVEL ile aynı tutulur; yalnızca android/ klasöründe değişiklik olunca artırılır.
  * Telefondaki düzey daha düşükse güncelleme APK ile yapılır.
  */
-export const NATIVE_LEVEL = 3
+export const NATIVE_LEVEL = 4
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.22',
+    items: [
+      'İptal nedenleri: iptal edilen derse dokununca nedeni seçin (öğrenci gelmedi, erteledi, hastalık, tatil…); Raporlar → Dersler\'de kim, ne sıklıkla, hangi nedenle iptal etti',
+      'Sabah özeti bildirimi: günün dersleri, görevleri, sınavları ve yaklaşan teslimler tek bildirimde (Ayarlar → Bildirimler, saat seçilebilir)',
+      'Widget\'tan işlem: Bugün widget\'ındaki görevi halkaya dokunarak tamamlayın; derse dokununca o ders açılır',
+      'Okunurluk: açık ve koyu temada soluk yazılar, seçili çipler ve ders kutuları daha okunaklı',
+      'Bu sürüm bir kez APK güncellemesi ister (widget işlemleri için)',
+    ],
+  },
   {
     version: '0.21',
     items: [

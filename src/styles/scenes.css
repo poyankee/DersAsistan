@@ -37,9 +37,9 @@
   --bg: hsl(var(--h) 16% 7%); --bg-art: radial-gradient(900px 520px at 100% -10%, hsl(var(--h2) 30% 16% / .5), transparent 70%);
   --surface: hsl(var(--h) 13% 11%); --surface-2: hsl(var(--h) 12% 15%); --surface-3: hsl(var(--h) 11% 20%);
   --glass: hsl(var(--h) 13% 11% / .8); --primary-soft: hsl(var(--h) 22% 19%);
-  --text: hsl(var(--h) 22% 93%); --text-2: hsl(var(--h) 12% 78%); --muted: hsl(var(--h) 8% 60%);
+  --text: hsl(var(--h) 22% 93%); --text-2: hsl(var(--h) 12% 82%); --muted: hsl(var(--h) 9% 66%);
   --line: hsl(var(--h) 11% 19%); --line-strong: hsl(var(--h) 10% 27%);
-  --primary: hsl(var(--h) calc(var(--s) + 12%) 62%); --primary-2: hsl(var(--h2) calc(var(--s) + 12%) 56%);
+  --primary: hsl(var(--h) calc(var(--s) + 12%) 70%); --primary-2: hsl(var(--h2) calc(var(--s) + 12%) 56%);
   --grad: linear-gradient(135deg, hsl(var(--h) calc(var(--s) + 10%) 54%), hsl(var(--h) calc(var(--s) + 6%) 42%));
   --primary-text: #fff; --glow: hsl(var(--h) 40% 40% / .45);
 }
@@ -48,9 +48,9 @@
     --bg: hsl(var(--h) 16% 7%); --bg-art: radial-gradient(900px 520px at 100% -10%, hsl(var(--h2) 30% 16% / .5), transparent 70%);
     --surface: hsl(var(--h) 13% 11%); --surface-2: hsl(var(--h) 12% 15%); --surface-3: hsl(var(--h) 11% 20%);
     --glass: hsl(var(--h) 13% 11% / .8); --primary-soft: hsl(var(--h) 22% 19%);
-    --text: hsl(var(--h) 22% 93%); --text-2: hsl(var(--h) 12% 78%); --muted: hsl(var(--h) 8% 60%);
+    --text: hsl(var(--h) 22% 93%); --text-2: hsl(var(--h) 12% 82%); --muted: hsl(var(--h) 9% 66%);
     --line: hsl(var(--h) 11% 19%); --line-strong: hsl(var(--h) 10% 27%);
-    --primary: hsl(var(--h) calc(var(--s) + 12%) 62%); --primary-2: hsl(var(--h2) calc(var(--s) + 12%) 56%);
+    --primary: hsl(var(--h) calc(var(--s) + 12%) 70%); --primary-2: hsl(var(--h2) calc(var(--s) + 12%) 56%);
     --grad: linear-gradient(135deg, hsl(var(--h) calc(var(--s) + 10%) 54%), hsl(var(--h) calc(var(--s) + 6%) 42%));
     --primary-text: #fff; --glow: hsl(var(--h) 40% 40% / .45);
   }
@@ -78,10 +78,12 @@
   --surface-2: hsl(var(--h) 36% 95%);
   --surface-3: hsl(var(--h) 30% 90%);
   --glass: hsl(var(--h) 40% 98% / .78);
-  --primary-soft: hsl(var(--h) 45% 92%);
+  --primary-soft: hsl(var(--h) 42% 94.5%);
   --text: hsl(var(--h) 28% 14%);
-  --text-2: hsl(var(--h) 18% 30%);
-  --muted: hsl(var(--h) 12% 45%);
+  --text-2: hsl(var(--h) 18% 28%);
+  /* Okunurluk: soluk yazılar açık zeminde en az 4.5:1 */
+  --muted: hsl(var(--h) 14% 37%);
+  --warn: #a84a06;
   --line: hsl(var(--h) 28% 89%);
   --line-strong: hsl(var(--h) 24% 80%);
   --grad: linear-gradient(135deg, hsl(var(--h) var(--s) calc(var(--l) + 8%)), hsl(var(--h) var(--s) calc(var(--l) - 4%)));

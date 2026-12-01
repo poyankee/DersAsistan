@@ -31,6 +31,7 @@ public class TodayWidget extends AppWidgetProvider {
     private static final String PREFS = "CapacitorStorage";
     private static final String KEY = "widget-v1";
     private static final String ACTION_TICK = "com.dersasistani.app.WIDGET_TICK";
+    static final String ACTION_DONE_TASK = "com.dersasistani.app.WIDGET_DONE_TASK";
     private static final int ROWS = 6;
     private static final String[] MONTHS = {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"};
     private static final String[] DAYS = {"Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"};
@@ -43,7 +44,7 @@ public class TodayWidget extends AppWidgetProvider {
     private static final int[] SUB = {R.id.sub0, R.id.sub1, R.id.sub2, R.id.sub3, R.id.sub4, R.id.sub5};
 
     private static class Item {
-        String date, start, end, title, sub, status;
+        String id, date, start, end, title, sub, status;
         int color, startMin, endMin;
         boolean off() { return "cancelled".equals(status) || "postponed".equals(status); }
     }
@@ -57,6 +58,13 @@ public class TodayWidget extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         String a = intent.getAction();
+        if (ACTION_DONE_TASK.equals(a)) {
+            // Görevi widget'tan tamamla: istek sıraya yazılır, uygulama açılınca uygulanır
+            String id = intent.getStringExtra("id");
+            if (id != null) Widgets.queueAction(context, "task-done", id);
+            Widgets.refreshAll(context);
+            return;
+        }
         if (ACTION_TICK.equals(a) || Intent.ACTION_DATE_CHANGED.equals(a) || Intent.ACTION_TIME_CHANGED.equals(a) || Intent.ACTION_TIMEZONE_CHANGED.equals(a)) {
             Widgets.refreshAll(context);
         }
@@ -139,6 +147,7 @@ public class TodayWidget extends AppWidgetProvider {
         int accentColor = 0xFF8B6A52;
         int taskCount = 0;
         String firstTask = null;
+        String firstTaskId = null;
         boolean firstLate = false;
         try {
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -155,6 +164,7 @@ public class TodayWidget extends AppWidgetProvider {
                         String date = e.optString("date");
                         if (!today.equals(date) && !tomorrow.equals(date)) continue;
                         Item it = new Item();
+                        it.id = e.optString("id", "");
                         it.date = date;
                         it.start = e.optString("start");
                         it.end = e.optString("end");
@@ -169,9 +179,18 @@ public class TodayWidget extends AppWidgetProvider {
                 }
                 JSONArray tasks = data.optJSONArray("tasks");
                 taskCount = data.optInt("taskCount", tasks != null ? tasks.length() : 0);
-                if (tasks != null && tasks.length() > 0) {
-                    firstTask = tasks.getJSONObject(0).optString("title");
-                    firstLate = tasks.getJSONObject(0).optBoolean("late");
+                // Widget'tan tamamlanan (henüz uygulamaya işlenmemiş) görevler gösterilmez
+                java.util.Set<String> done = Widgets.pendingIds(context, "task-done");
+                if (tasks != null) {
+                    for (int i = 0; i < tasks.length(); i++) {
+                        JSONObject t = tasks.getJSONObject(i);
+                        if (done.contains(t.optString("id"))) { taskCount--; continue; }
+                        if (firstTask == null) {
+                            firstTask = t.optString("title");
+                            firstTaskId = t.optString("id", null);
+                            firstLate = t.optBoolean("late");
+                        }
+                    }
                 }
             }
         } catch (Exception ex) {
@@ -225,6 +244,7 @@ public class TodayWidget extends AppWidgetProvider {
             boolean past = it.endMin <= nowMin || it.off();
             boolean live = it == current;
             v.setViewVisibility(ROW[shown], View.VISIBLE);
+            if (it.id != null && !it.id.isEmpty()) v.setOnClickPendingIntent(ROW[shown], link(context, 100 + shown, "dersasistani://ders/" + it.id));
             v.setInt(BAR[shown], "setColorFilter", it.color);
             v.setInt(BAR[shown], "setImageAlpha", past ? 90 : 255);
             v.setTextViewText(TIME[shown], it.start);
@@ -252,6 +272,11 @@ public class TodayWidget extends AppWidgetProvider {
             v.setViewVisibility(R.id.w_tasks, View.VISIBLE);
             String head = taskCount == 1 ? "1 görev" : taskCount + " görev";
             v.setTextViewText(R.id.w_tasks_text, head + " · " + firstTask + (firstLate ? " (gecikti)" : ""));
+            v.setInt(R.id.w_task_done, "setColorFilter", accentColor);
+            if (firstTaskId != null && !firstTaskId.isEmpty()) {
+                Intent done = new Intent(context, TodayWidget.class).setAction(ACTION_DONE_TASK).putExtra("id", firstTaskId);
+                v.setOnClickPendingIntent(R.id.w_task_done, PendingIntent.getBroadcast(context, 40, done, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            }
         } else {
             v.setViewVisibility(R.id.w_tasks, View.GONE);
         }

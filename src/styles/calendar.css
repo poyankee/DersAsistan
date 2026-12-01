@@ -264,3 +264,14 @@ body.dragging-now, body.dragging-now * { cursor: grabbing !important; user-selec
 .side-btn.on { color: var(--primary); }
 @media (max-width: 960px) { .side-btn { display: none; } }
 @media (max-width: 720px) { .toolbar .icon-btn[title='Ders programı yükle'] { display: none; } .toolbar { gap: 6px; padding: 10px 10px 8px; } }
+
+/* Okunurluk: ders kutusu yazıları renkli zeminde yeterince koyu / açık */
+@supports (background: color-mix(in srgb, red 50%, blue)) {
+  .ev { color: color-mix(in srgb, var(--ev) 45%, black); }
+  :root[data-theme="dark"] .ev { color: color-mix(in srgb, var(--ev) 35%, white); }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ev { color: color-mix(in srgb, var(--ev) 35%, white); }
+}
+.ev-time { opacity: 1; }
+.ev.past { opacity: .82; }

@@ -7,6 +7,8 @@ export interface CalEvent {
   kind: EventKind
   /** Ana sayfadaki geri sayımda gösterilsin mi (boşsa: tekrarlanmayan kişisel etkinlikler) */
   countdown?: boolean
+  /** İptal edildiyse nedeni (ör. "Öğrenci gelmedi") */
+  cancelReason?: string
   /** YYYY-MM-DD (yerel tarih) */
   date: string
   /** HH:MM */
@@ -275,6 +277,8 @@ export interface NotifySettings {
   exams: boolean
   /** Ödemelerim: son günden kaç gün önce hatırlat (-1 = kapalı) */
   billDays?: number
+  /** Sabah özeti saati (ör. "07:30"); boş = kapalı */
+  morning?: string
 }
 
 export interface Settings {

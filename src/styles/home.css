@@ -261,3 +261,5 @@
 .cd-ico { color: var(--primary); display: grid; place-items: center; }
 .cd-pill { flex: none; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
 .cd-pill.soon { background: color-mix(in srgb, var(--danger) 13%, var(--surface)); color: var(--danger); }
+.count-pill.ok { color: color-mix(in srgb, var(--success) 75%, black); }
+:root[data-theme="dark"] .count-pill.ok { color: var(--success); }

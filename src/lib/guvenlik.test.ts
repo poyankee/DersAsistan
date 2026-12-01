@@ -137,3 +137,39 @@ describe('güncelleme paketi denetimleri', () => {
     for (const bad of ['../x', 'a/../../x', '/etc/passwd', 'a\\..\\b', 'file:x', 'a//b', './a']) expect(safeEntry(bad)).toBe(false)
   })
 })
+
+describe('güncelleme imzası', () => {
+  it('yalnızca gizli anahtarla imzalanmış sürüm dosyası kabul edilir; tek karakter değişse reddedilir', async () => {
+    const { verifyManifest } = await import('./updater')
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+    const pub = Buffer.from(await crypto.subtle.exportKey('spki', pair.publicKey)).toString('base64')
+    const text = JSON.stringify({ build: 99, tag: 'v1.0.99', web: { file: 'web-99.zip', sha256: 'a'.repeat(64) } })
+    const sig = Buffer.from(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, new TextEncoder().encode(text))).toString('base64')
+    expect(await verifyManifest(text, sig, pub)).toBe(true)
+    expect(await verifyManifest(text.replace('a', 'b'), sig, pub)).toBe(false)
+    expect(await verifyManifest(text, 'bozuk', pub)).toBe(false)
+    // Başka bir anahtarla atılan imza (ör. sunucuyu ele geçiren biri) geçmez
+    const other = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+    const fake = Buffer.from(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, other.privateKey, new TextEncoder().encode(text))).toString('base64')
+    expect(await verifyManifest(text, fake, pub)).toBe(false)
+    // İmza anahtarı olmayan derleme hiç güncelleme kurmaz
+    await expect(verifyManifest(text, sig, '')).rejects.toThrow()
+  })
+
+  it('CI imza betiği ile uygulamanın doğrulaması uyumlu', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const { mkdtempSync, writeFileSync, readFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { generateKeyPairSync } = await import('node:crypto')
+    const { verifyManifest } = await import('./updater')
+    const dir = mkdtempSync(join(tmpdir(), 'imza-'))
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+    writeFileSync(join(dir, 'k.pem'), privateKey.export({ type: 'pkcs8', format: 'pem' }))
+    const text = '{"build":5,"tag":"v0.1.5"}\n'
+    writeFileSync(join(dir, 'surum.json'), text)
+    execFileSync('node', ['scripts/sign-update.mjs', join(dir, 'surum.json'), join(dir, 'k.pem')])
+    const pub = publicKey.export({ type: 'spki', format: 'der' }).toString('base64')
+    expect(await verifyManifest(text, readFileSync(join(dir, 'surum.sig'), 'utf8'), pub)).toBe(true)
+  })
+})

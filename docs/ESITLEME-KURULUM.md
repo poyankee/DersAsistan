@@ -58,6 +58,26 @@ En küçük **Linux paylaşımlı hosting** paketi yeterlidir. Paket alırken ş
 Bundan sonra bir cihazda yaptığınız değişiklik birkaç saniye içinde ötekine geçer. İnternet yokken de kullanabilirsiniz;
 bağlantı gelince eşitlenir.
 
+## Güncellemeleri kendi sunucunuzdan dağıtmak
+
+Böylece uygulama güncellemeleri GitHub yerine sizin sunucunuzdan gelir ve GitHub deposunu gizli yapabilirsiniz.
+Güncellemeler dijital olarak imzalı olduğundan, FTP hesabı ya da hosting ele geçirilse bile sahte güncelleme kurulamaz.
+
+1. **Sunucu dosyalarını yenileyin:** son `ders-sunucu.zip`'i `api` klasörüne yeniden çıkartın (üzerine yazın; veriler silinmez).
+2. **Klasör:** Dosya Yöneticisi'nde `api` klasörünün içinde **`guncelleme`** adında bir klasör oluşturun.
+3. **FTP hesabı:** Panelde **FTP Hesapları** bölümünden yeni bir hesap açın. Klasör olarak yalnızca
+   `api/guncelleme` klasörünü seçin (hesap başka hiçbir yeri görmesin). Güçlü, rastgele bir parola verin.
+   Panelin gösterdiği **FTP sunucu adını** (ör. `ftp.poyrazdogan.com`) not edin.
+4. **GitHub'a gizli değer olarak ekleyin** (sohbete yazmayın): GitHub'da depo → **Settings → Secrets and variables →
+   Actions → New repository secret**. Üç değer ekleyin:
+   - `FTP_HOST`: FTP sunucu adı
+   - `FTP_USER`: FTP kullanıcı adı (panel `kullanici@poyrazdogan.com` gibi tam adı gösterir)
+   - `FTP_PASSWORD`: FTP parolası
+5. Bir sonraki derlemede güncelleme dosyaları `https://api.poyrazdogan.com/guncelleme/` adresine yüklenir.
+   APK'nın kalıcı indirme adresi: `https://api.poyrazdogan.com/guncelleme/DersAsistani.apk`.
+6. Uygulamada güncellemelerin geldiği görülünce GitHub'da depo → **Settings → General → Danger Zone →
+   Change visibility → Private**.
+
 ## Başka kişilere hesap açmak (isteğe bağlı)
 
 Sunucu sahibi hesabıyla **Ayarlar → Hesap ve eşitleme → Davet kodu oluştur**. Kod tek kullanımlıktır ve 7 gün geçerlidir.

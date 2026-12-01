@@ -13,7 +13,8 @@ ServerSignature Off
     Deny from all
   </IfModule>
 </FilesMatch>
-<FilesMatch "^(api\.php|index\.html)$">
+# api.php ve index.html; "guncelleme" klasöründeki uygulama güncellemeleri (imzalı)
+<FilesMatch "^(api\.php|index\.html|surum\.json|surum\.sig|web-[0-9]+\.zip|DersAsistani\.apk)$">
   <IfModule mod_authz_core.c>
     Require all granted
   </IfModule>
@@ -23,7 +24,11 @@ ServerSignature Off
   </IfModule>
 </FilesMatch>
 
+AddType application/vnd.android.package-archive .apk
 <IfModule mod_headers.c>
+  <FilesMatch "^surum\.(json|sig)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
   Header always set X-Robots-Tag "noindex, nofollow"
   Header always set X-Content-Type-Options "nosniff"
   Header always unset X-Powered-By

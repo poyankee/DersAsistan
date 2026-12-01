@@ -88,7 +88,12 @@ En önemli önlem yine de **PHP'nin güncel tutulmasıdır**: hosting panelinden
 - İçe aktarılan dosyalar (.xls, .ics, .zip) yalnızca metin olarak işlenir, betik çalıştırılmaz.
 
 ### Güncellemeler
-- Sürüm bilgisi ve paketler GitHub'dan **HTTPS** ile indirilir; paket **SHA-256** ile doğrulanır.
+- Güncellemeler önce kendi sunucumuzdan (`api.poyrazdogan.com/guncelleme`), olmazsa GitHub'dan **HTTPS** ile indirilir.
+- **Sürüm dosyası dijital olarak imzalıdır (ECDSA P-256).** Gizli anahtar yalnızca derleme ortamında durur; uygulama içine
+  gömülü açık anahtarla doğrulanmayan sürüm dosyası reddedilir. Böylece hosting, FTP hesabı ya da sunucu ele geçirilse bile
+  **sahte güncelleme kurulamaz**. Arayüz paketi, imzalı sürüm dosyasındaki **SHA-256** ile doğrulanır.
+- FTP hesabı yalnızca `guncelleme` klasörünü görür; aktarım şifreli (FTPS) yapılır. İmza anahtarının açık kısmı depoda
+  (`.github/guncelleme-anahtari.pub`) kayıtlıdır; anahtar değişirse derleme durur.
 - Sürüm bilgisinde yalnızca beklenen biçimdeki dosya adları/etiketler kabul edilir.
 - Paket içindeki dosyalar paket klasörünün dışına yazılamaz (`../`, mutlak yol vb. reddedilir).
 - Yeni paket üç açılışta onaylanmazsa önceki pakete dönülür; yeni bir APK kurulunca indirilmiş paketler bırakılır.
@@ -117,7 +122,7 @@ Her derlemede otomatik çalışır:
 |---|---|---|
 | **Parola unutulursa** | Kurtarma anahtarıyla yeni parola belirlenir. İkisi birden kaybolursa sunucudaki kopya açılamaz (tasarım gereği); cihazlardaki veriler durur. | Kurtarma anahtarını kağıda yazıp saklayın. |
 | **Zayıf parola + sunucu dosyası ele geçirilirse** | Saldırgan çevrimdışı parola tahmini yapabilir (600.000 tekrarlı PBKDF2 bunu yavaşlatır, engellemez). | Uzun bir parola seçin (ör. 4 kelimelik bir cümle). |
-| **GitHub hesabı ele geçirilirse** | Saldırgan zararlı bir güncelleme yayınlayabilir. | GitHub hesabınızda **iki adımlı doğrulamayı (2FA)** açın. |
+| **GitHub hesabı ele geçirilirse** | Saldırgan derleme ortamına erişip zararlı bir güncelleme yayınlayabilir. | GitHub hesabınızda **iki adımlı doğrulamayı (2FA)** açın. |
 | **Telefon kilidi açık şekilde çalınırsa** | Uygulamadaki veriler görülebilir. | Telefonda ekran kilidi kullanın; uygulamada PIN kilidini açın; çalınan cihazı Bağlı cihazlar'dan kaldırın. |
 | **Kötü niyetli sunucu** | Kayıtların eski bir sürümünü geri gönderebilir ya da veri vermeyebilir (okuyamaz, değiştiremez). | Hosting hesabınızın parolasını güçlü tutun, panelde 2FA varsa açın. |
 | **Görev ekleri** | Dosya/fotoğraf ekleri yalnızca cihazda durur, yedeğe ve eşitlemeye girmez. | — |

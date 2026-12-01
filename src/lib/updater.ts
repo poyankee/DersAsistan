@@ -2,17 +2,32 @@ import { registerPlugin } from '@capacitor/core'
 import { unzipSync } from 'fflate'
 import { BUILD } from './version'
 import { isNative } from './native'
+import { SERVER_ORIGIN } from './server'
 
 /**
  * Uygulama içi güncelleme.
- * Her derleme GitHub "Releases" sayfasına APK'nın yanında bir arayüz paketi (web-N.zip) ve
- * bir sürüm dosyası (surum.json) koyar. Uygulama sürüm dosyasına bakar:
+ * Her derleme kendi sunucumuza (yedek olarak GitHub "Releases" sayfasına) APK'nın yanında bir arayüz paketi
+ * (web-N.zip), bir sürüm dosyası (surum.json) ve onun dijital imzasını (surum.sig) koyar.
+ * İmza derleme sırasında gizli anahtarla atılır; uygulama yalnızca içindeki açık anahtarla doğrulanan
+ * sürüm dosyasına güvenir. Böylece sunucu ya da hosting ele geçirilse bile sahte güncelleme kurulamaz.
+ * Uygulama sürüm dosyasına bakar:
  *  - Yalnızca arayüz değiştiyse paketi indirir, doğrular, kurar → APK kurmadan güncellenir.
  *  - Android tarafı da değiştiyse (nadiren) APK'yı indirir ve kurulum ekranını açar (tek dokunuş).
  */
 
-export const MANIFEST_URL = 'https://github.com/poyankee/DersAsistan/releases/latest/download/surum.json'
-const releaseUrl = (tag: string, file: string) => `https://github.com/poyankee/DersAsistan/releases/download/${tag}/${file}`
+/** Güncelleme kaynakları: önce kendi sunucumuz, olmazsa GitHub */
+interface Source {
+  manifest: string
+  sig: string
+  file: (tag: string, file: string) => string
+}
+const GH = 'https://github.com/poyankee/DersAsistan/releases'
+export const SOURCES: Source[] = [
+  { manifest: `${SERVER_ORIGIN}/guncelleme/surum.json`, sig: `${SERVER_ORIGIN}/guncelleme/surum.sig`, file: (_tag, f) => `${SERVER_ORIGIN}/guncelleme/${f}` },
+  { manifest: `${GH}/latest/download/surum.json`, sig: `${GH}/latest/download/surum.sig`, file: (tag, f) => `${GH}/download/${tag}/${f}` },
+]
+/** Sürüm dosyasının imzasını doğrulayan açık anahtar (ECDSA P-256, derlemede eklenir) */
+const UPDATE_PUBKEY: string = (import.meta.env.VITE_UPDATE_PUBKEY as string | undefined) ?? ''
 
 export interface Manifest {
   build: number
@@ -74,13 +89,40 @@ export async function nativeInfo() {
   }
 }
 
-async function fetchManifest(): Promise<Manifest> {
+/** İmzalı sürüm dosyası: hangi kaynaktan geldiği de saklanır (paket aynı yerden indirilir) */
+type Fetched = Manifest & { src: Source }
+
+/** surum.json metninin imzasını doğrular (imza: base64, IEEE P1363 r||s) */
+export async function verifyManifest(text: string, sigB64: string, pubB64 = UPDATE_PUBKEY): Promise<boolean> {
+  if (!pubB64) throw new Error('Bu sürümde güncelleme imza anahtarı yok; güncelleme yalnızca APK ile yapılabilir.')
+  try {
+    const key = await crypto.subtle.importKey('spki', fromBase64(pubB64), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, fromBase64(sigB64.trim()), new TextEncoder().encode(text))
+  } catch {
+    return false
+  }
+}
+
+async function getText(url: string): Promise<string> {
   const { CapacitorHttp } = await import('@capacitor/core')
   // Yerel HTTP: CORS ve yönlendirme sorunları olmaz
-  const r = await CapacitorHttp.get({ url: MANIFEST_URL + '?t=' + Date.now(), responseType: 'json' })
+  const r = await CapacitorHttp.get({ url: url + '?t=' + Date.now(), responseType: 'text', headers: { 'Cache-Control': 'no-cache' } })
   if (r.status !== 200) throw new Error(`Sürüm bilgisi alınamadı (${r.status})`)
-  const m = (typeof r.data === 'string' ? JSON.parse(r.data) : r.data) as Manifest
-  return checkManifest(m)
+  return typeof r.data === 'string' ? r.data : JSON.stringify(r.data)
+}
+
+async function fetchManifest(): Promise<Fetched> {
+  let last: Error | null = null
+  for (const src of SOURCES) {
+    try {
+      const [text, sig] = await Promise.all([getText(src.manifest), getText(src.sig)])
+      if (!(await verifyManifest(text, sig))) throw new Error('Güncelleme imzası doğrulanamadı; güncelleme kurulmadı.')
+      return { ...checkManifest(JSON.parse(text) as Manifest), src }
+    } catch (e) {
+      last = e as Error
+    }
+  }
+  throw last ?? new Error('Sürüm bilgisi alınamadı')
 }
 
 /** Sürüm dosyası beklenen biçimde mi (yalnızca bilinen dosya adları ve etiketler) */
@@ -116,11 +158,11 @@ function toBase64(u: Uint8Array): string {
 }
 
 /** Arayüz paketini indirir, doğrular, açar ve bir sonraki açılış için kurar */
-async function installWeb(m: Manifest) {
+async function installWeb(m: Fetched) {
   const { Filesystem, Directory } = await import('@capacitor/filesystem')
   set({ kind: 'downloading', build: m.build })
   const tmp = `guncelleme-${m.build}.zip`
-  await Filesystem.downloadFile({ url: releaseUrl(m.tag, m.web.file), path: tmp, directory: Directory.Cache })
+  await Filesystem.downloadFile({ url: m.src.file(m.tag, m.web.file), path: tmp, directory: Directory.Cache })
   const raw = await Filesystem.readFile({ path: tmp, directory: Directory.Cache })
   const bytes = typeof raw.data === 'string' ? fromBase64(raw.data) : new Uint8Array(await raw.data.arrayBuffer())
   if ((await sha256(bytes)) !== m.web.sha256) throw new Error('İndirilen paket doğrulanamadı (bozuk ya da eksik indirme)')
@@ -195,7 +237,7 @@ export async function installApkUpdate(): Promise<'started' | 'permission'> {
   set({ kind: 'downloading', build: m.build })
   const name = `DersAsistani-${m.build}.apk`
   try {
-    await Filesystem.downloadFile({ url: releaseUrl(m.tag, m.apk.file), path: name, directory: Directory.Cache })
+    await Filesystem.downloadFile({ url: m.src.file(m.tag, m.apk.file), path: name, directory: Directory.Cache })
     const r = await Updater.installApk({ name })
     set({ kind: 'apk', build: m.build, version: m.version, notes: m.notes })
     return r.needsPermission ? 'permission' : 'started'

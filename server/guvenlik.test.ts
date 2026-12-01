@@ -287,7 +287,7 @@ describe('sunucu dosyaları', () => {
   it('.htaccess yalnızca api.php ve index.html\'e izin verir, PHP form ayrıştırıcısını kapatır', () => {
     const h = readFileSync(join(__dirname, '.htaccess'), 'utf8')
     expect(h).toMatch(/<FilesMatch "\.">[\s\S]*Require all denied/)
-    expect(h).toContain('^(api\\.php|index\\.html)$')
+    expect(h).toContain('^(api\\.php|index\\.html|surum\\.json|surum\\.sig|web-[0-9]+\\.zip|DersAsistani\\.apk)$')
     expect(h).toContain('Options -Indexes')
     const ini = readFileSync(join(__dirname, '.user.ini'), 'utf8')
     for (const k of ['enable_post_data_reading = Off', 'file_uploads = Off', 'allow_url_fopen = Off', 'expose_php = Off', 'display_errors = Off']) expect(ini).toContain(k)

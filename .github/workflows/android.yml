@@ -27,6 +27,29 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # Güncelleme imza anahtarı: sürüm dosyası bununla imzalanır, açık anahtarı uygulamaya gömülür.
+      # Depoya konmaz; APK imza anahtarı gibi önbellekte saklanır (keystore-keepalive.yml canlı tutar).
+      - name: Güncelleme imza anahtarını önbellekten al
+        id: updkey
+        uses: actions/cache@v4
+        with:
+          path: ~/da-update/update-key.pem
+          key: update-sign-v1
+      - name: Güncelleme imza anahtarı
+        run: |
+          mkdir -p ~/da-update && chmod 700 ~/da-update
+          if [ ! -f ~/da-update/update-key.pem ]; then
+            (umask 077; openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out ~/da-update/update-key.pem)
+            echo "::warning::Yeni güncelleme imza anahtarı üretildi."
+          fi
+          pub=$(openssl ec -in ~/da-update/update-key.pem -pubout -outform DER 2>/dev/null | base64 -w0)
+          # Depoda kayıtlı açık anahtar varsa aynısı olmalı (anahtar kaybolup sessizce değişmesin)
+          if [ -s .github/guncelleme-anahtari.pub ] && [ "$(tr -d ' \n' < .github/guncelleme-anahtari.pub)" != "$pub" ]; then
+            echo "::error::Güncelleme imza anahtarı değişmiş. Önbellekteki anahtar kaybolduysa telefonlara bir kez yeni APK kurulmalı ve .github/guncelleme-anahtari.pub güncellenmeli."
+            exit 1
+          fi
+          echo "$pub" > guncelleme-anahtari.pub
+          echo "VITE_UPDATE_PUBKEY=$pub" >> "$GITHUB_ENV"
       - run: npm run build
       - name: Uçtan uca testler (gerçek tarayıcıda)
         run: |
@@ -37,6 +60,7 @@ jobs:
         id: upd
         run: |
           node scripts/make-update.mjs update
+          node scripts/sign-update.mjs update/surum.json ~/da-update/update-key.pem
           (cd server && zip -qr ../update/ders-sunucu.zip . -x 'veri/*' 'ayarlar.php' 'veri-yolu.php' '*.test.ts' '.gitignore')
           echo "tag=$(node -p "require('./update/surum.json').tag")" >> "$GITHUB_OUTPUT"
           echo "version=$(node -p "require('./update/surum.json').version")" >> "$GITHUB_OUTPUT"
@@ -78,6 +102,25 @@ jobs:
         with:
           name: DersAsistani-apk
           path: DersAsistani.apk
+      # Kendi sunucuya yükleme (FTP_HOST, FTP_USER, FTP_PASSWORD gizli değerleri tanımlıysa).
+      # FTP hesabı yalnızca sunucudaki "guncelleme" klasörünü görmeli. Sürüm dosyası en son yüklenir.
+      - name: Güncellemeyi kendi sunucuya yükle
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.FTP_DIR }}
+        run: |
+          if [ -z "$FTP_HOST" ]; then echo "FTP bilgisi tanımlı değil; sunucuya yükleme atlandı."; exit 0; fi
+          for i in 1 2 3; do sudo apt-get install -y -qq lftp >/dev/null && break; sleep 15; done
+          web=$(node -p "require('./update/surum.json').web.file")
+          export LFTP_PASSWORD="$FTP_PASSWORD"
+          # Şifreli FTP (FTPS) zorunlu; parola komut satırına değil ortam değişkenine konur
+          lf() { lftp -u "$FTP_USER" --env-password -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate yes; set net:max-retries 3; set net:timeout 30; cd '${FTP_DIR:-.}'; $1; bye" "$FTP_HOST"; }
+          lf "put update/$web; put DersAsistani.apk; put update/surum.sig -o surum.sig.yeni; put update/surum.json -o surum.json.yeni; rm -f surum.json surum.sig; mv surum.json.yeni surum.json; mv surum.sig.yeni surum.sig"
+          # Eski arayüz paketlerini sil (son ikisi kalır)
+          for f in $(lf "cls -1 --sort=date web-*.zip" | tail -n +3); do lf "rm $f" || true; done
+          echo "Sunucuya yüklendi: $web"
       - name: Releases sayfasında yayınla
         uses: softprops/action-gh-release@v2
         with:
@@ -89,7 +132,9 @@ jobs:
             DersAsistani.apk
             update/web-*.zip
             update/surum.json
+            update/surum.sig
             update/ders-sunucu.zip
+            guncelleme-anahtari.pub
           body: |
             Telefona/tablete kurmak için aşağıdaki **DersAsistani.apk** dosyasını indirip açın.
             İlk kurulumda "Bilinmeyen kaynaklardan yüklemeye izin ver" demeniz gerekebilir.

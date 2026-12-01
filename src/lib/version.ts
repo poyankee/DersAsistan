@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.25'
+export const APP_VERSION = '0.26'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -12,6 +12,13 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
 export const NATIVE_LEVEL = 4
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.26',
+    items: [
+      'Güncellemeler dijital imzalı: uygulama yalnızca bizim imzaladığımız güncellemeyi kurar (sunucu ele geçirilse bile sahte güncelleme kurulamaz)',
+      'Güncellemeler kendi sunucumuzdan gelir; sunucuya ulaşılamazsa GitHub yedek olarak kullanılır',
+    ],
+  },
   {
     version: '0.25',
     items: [

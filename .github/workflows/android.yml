@@ -61,6 +61,10 @@ jobs:
         run: |
           node scripts/make-update.mjs update
           node scripts/sign-update.mjs update/surum.json ~/da-update/update-key.pem
+          # iPhone / web sürümü: güvenlik .htaccess'i ve bütünlük listesiyle
+          node scripts/make-web.mjs web-dist
+          cp web-dist/butunluk.json update/butunluk.json
+          (cd web-dist && zip -qr ../update/ders-web.zip .)
           (cd server && zip -qr ../update/ders-sunucu.zip . -x 'veri/*' 'ayarlar.php' 'veri-yolu.php' '*.test.ts' '.gitignore')
           echo "tag=$(node -p "require('./update/surum.json').tag")" >> "$GITHUB_OUTPUT"
           echo "version=$(node -p "require('./update/surum.json').version")" >> "$GITHUB_OUTPUT"
@@ -121,6 +125,21 @@ jobs:
           # Eski arayüz paketlerini sil (son ikisi kalır)
           for f in $(lf "cls -1 --sort=date web-*.zip" | tail -n +3); do lf "rm $f" || true; done
           echo "Sunucuya yüklendi: $web"
+      # iPhone web uygulamasını yükleme (APP_FTP_USER, APP_FTP_PASSWORD tanımlıysa; sunucu FTP_HOST).
+      # Bu FTP hesabı yalnızca app alt alan adının klasörünü görmeli. index.html ve sw.js EN SON yüklenir,
+      # böylece yükleme yarıda kalırsa kullanıcılar eksik bir sürüme geçmez.
+      - name: Web uygulamasını (iPhone) kendi sunucuya yükle
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          APP_FTP_USER: ${{ secrets.APP_FTP_USER }}
+          APP_FTP_PASSWORD: ${{ secrets.APP_FTP_PASSWORD }}
+          APP_FTP_DIR: ${{ secrets.APP_FTP_DIR }}
+        run: |
+          if [ -z "$FTP_HOST" ] || [ -z "$APP_FTP_USER" ]; then echo "Web FTP bilgisi tanımlı değil; yükleme atlandı (ders-web.zip Releases'te)."; exit 0; fi
+          command -v lftp >/dev/null || for i in 1 2 3; do sudo apt-get install -y -qq lftp >/dev/null && break; sleep 15; done
+          export LFTP_PASSWORD="$APP_FTP_PASSWORD"
+          lftp -u "$APP_FTP_USER" --env-password -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate yes; set net:max-retries 3; set net:timeout 30; cd '${APP_FTP_DIR:-.}'; mirror -R --no-perms --exclude-glob index.html --exclude-glob sw.js web-dist .; put web-dist/sw.js; put web-dist/index.html; bye" "$FTP_HOST"
+          echo "Web uygulaması yüklendi."
       - name: Releases sayfasında yayınla
         uses: softprops/action-gh-release@v2
         with:
@@ -134,10 +153,14 @@ jobs:
             update/surum.json
             update/surum.sig
             update/ders-sunucu.zip
+            update/ders-web.zip
+            update/butunluk.json
             guncelleme-anahtari.pub
           body: |
             Telefona/tablete kurmak için aşağıdaki **DersAsistani.apk** dosyasını indirip açın.
             İlk kurulumda "Bilinmeyen kaynaklardan yüklemeye izin ver" demeniz gerekebilir.
+
+            **iPhone / iPad:** `ders-web.zip` içindekileri app alt alan adınızın klasörüne yükleyin, Safari'de açıp Paylaş → Ana Ekrana Ekle. Kılavuz: docs/IPHONE-KURULUM.md
 
             **Telefon ↔ tablet eşitleme:** `ders-sunucu.zip` dosyasını hostinginize yükleyin; adım adım kılavuz: docs/ESITLEME-KURULUM.md
 

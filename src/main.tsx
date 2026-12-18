@@ -4,13 +4,20 @@ import App from './App'
 import './styles/index.css'
 import { getData, initStore } from './lib/store'
 import { applyAccent } from './lib/accent'
-import { setupBackButton } from './lib/native'
+import { isNative, setupBackButton } from './lib/native'
 import { installErrorLogging } from './lib/errlog'
 import ErrorBoundary from './components/ErrorBoundary'
 import { confirmRunning, startAutoUpdate } from './lib/updater'
 import { startSync } from './lib/syncManager'
 
 setupBackButton()
+
+// iPhone / web: çevrimdışı açılma ve kalıcı depolama (yalnızca HTTPS'te; Android uygulamasında gerekmez)
+if (!isNative && location.protocol === 'https:' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => undefined)
+  // Tarayıcı yer açmak için veriyi silmesin
+  navigator.storage?.persist?.().catch(() => undefined)
+}
 applyAccent(getData().settings.accent)
 const started = Date.now()
 installErrorLogging()

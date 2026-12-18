@@ -202,13 +202,19 @@ async function call<T>(server: string, action: string, body?: unknown, token?: s
   } catch (e) {
     throw new SyncError('Sunucuya ulaşılamadı. İnternet bağlantısını ve sunucu adresini kontrol edin.', 0, e)
   }
-  const j = (data ?? {}) as { ok?: boolean; error?: string }
-  if (status >= 400 || j.ok === false) throw new SyncError(j.error || `Sunucu hatası (${status})`, status)
+  const j = (data ?? {}) as { ok?: boolean; error?: string; iki_adim?: boolean }
+  if (status >= 400 || j.ok === false) {
+    const err = new SyncError(j.error || `Sunucu hatası (${status})`, status)
+    err.needsCode = !!j.iki_adim
+    throw err
+  }
   return data as T
 }
 
 export class SyncError extends Error {
   status: number
+  /** Giriş için iki adımlı doğrulama kodu gerekiyor */
+  needsCode = false
   constructor(message: string, status: number, cause?: unknown) {
     super(message)
     this.status = status
@@ -377,12 +383,12 @@ export async function createAccount(serverInput: string, user: string, password:
   return { cfg: { server, user, token: r.token, encKey: dek, device, admin: r.admin }, recoveryKey }
 }
 
-export async function login(serverInput: string, user: string, password: string, device: string): Promise<SyncConfig> {
+export async function login(serverInput: string, user: string, password: string, device: string, kod?: string): Promise<SyncConfig> {
   const server = normalizeServer(serverInput)
   await serverStatus(server)
   const pre = await preLogin(server, user)
   const { encKey: kek, auth } = await deriveKeys(password, pre.salt, user, iterOf(pre.kdf))
-  const r = await call<{ token: string; wrap: string; admin: boolean }>(server, 'giris', { user, auth, device })
+  const r = await call<{ token: string; wrap: string; admin: boolean }>(server, 'giris', { user, auth, device, ...(kod ? { kod } : {}) })
   const dek = await unwrapKey(r.wrap, kek, user, 'parola')
   return { server, user, token: r.token, encKey: dek, device, admin: r.admin }
 }
@@ -442,9 +448,31 @@ export async function serverHasData(cfg: SyncConfig): Promise<boolean> {
   return r.changes.length > 0
 }
 
-export async function listDevices(cfg: SyncConfig) {
-  const r = await call<{ admin?: boolean; devices: { id: string; device: string; created: number; lastSeen: number; current: boolean }[] }>(cfg.server, 'cihazlar', {}, cfg.token)
-  return r.devices
+export interface AccountInfo {
+  twoFactor: boolean
+  devices: { id: string; device: string; created: number; lastSeen: number; current: boolean }[]
+}
+
+export async function accountInfo(cfg: SyncConfig): Promise<AccountInfo> {
+  const r = await call<{ iki_adim?: boolean; devices: AccountInfo['devices'] }>(cfg.server, 'cihazlar', {}, cfg.token)
+  return { twoFactor: !!r.iki_adim, devices: r.devices }
+}
+
+/** İki adımlı doğrulama: 1) gizli anahtarı al (mevcut parola gerekir) */
+export async function startTwoFactor(cfg: SyncConfig, current: string): Promise<{ secret: string; uri: string }> {
+  const { auth } = await currentAuth(cfg, current)
+  const r = await call<{ secret: string }>(cfg.server, 'iki-adim-baslat', { current: auth }, cfg.token)
+  const label = encodeURIComponent(`Ders Asistanı:${cfg.user}`)
+  const uri = `otpauth://totp/${label}?secret=${r.secret}&issuer=${encodeURIComponent('Ders Asistanı')}&algorithm=SHA1&digits=6&period=30`
+  return { secret: r.secret, uri }
+}
+/** 2) doğrulama uygulamasındaki kodla etkinleştir */
+export async function confirmTwoFactor(cfg: SyncConfig, kod: string) {
+  await call(cfg.server, 'iki-adim-onayla', { kod: kod.replace(/\s/g, '') }, cfg.token)
+}
+export async function disableTwoFactor(cfg: SyncConfig, current: string, kod: string) {
+  const { auth } = await currentAuth(cfg, current)
+  await call(cfg.server, 'iki-adim-kapat', { current: auth, kod: kod.replace(/\s/g, '') }, cfg.token)
 }
 
 /** Kaybolan / çalınan bir cihazın oturumunu kapatır */

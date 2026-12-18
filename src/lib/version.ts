@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.26'
+export const APP_VERSION = '0.27'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -12,6 +12,14 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
 export const NATIVE_LEVEL = 4
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.27',
+    items: [
+      'iPhone ve iPad: Safari\'den açıp "Ana Ekrana Ekle" ile kurulur, internet yokken de çalışır',
+      'İki adımlı doğrulama: girişte parolanın yanında doğrulama uygulamasının kodu da istenir (Ayarlar → Hesap ve eşitleme)',
+      'Web sürümünde sıkı güvenlik politikası ve sunucudaki dosyaların her gün otomatik denetimi',
+    ],
+  },
   {
     version: '0.26',
     items: [

@@ -52,6 +52,8 @@ async function open(browser) {
   const page = await browser.newPage({ viewport: { width: 1360, height: 900 } })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
+  // Güvenlik politikasına (CSP) takılan her şey hata sayılır
+  page.on('console', (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) errors.push('CSP: ' + m.text()) })
   await page.clock.install({ time: new Date('2026-11-16T12:00:00') })
   await page.goto(BASE)
   await page.getByRole('button', { name: 'Başlayalım' }).click()

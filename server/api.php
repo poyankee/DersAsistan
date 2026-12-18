@@ -41,8 +41,12 @@ umask(0077);
 // Veri klasörü: ayarlar.php'de $DATA_DIR verilmezse, mümkünse hosting ev klasöründe (web kökünün DIŞINDA) bir klasör seçilir ve
 // seçim kalıcı olarak kaydedilir (veri-yolu.php). Olmazsa bu klasördeki "veri" kullanılır (web'den kapalı).
 $DATA_DIR = null;
-// Uygulama (Android) ve isteğe bağlı web sürümü için izinli kaynaklar
+// Uygulama (Android) ve web / iPhone sürümü için izinli kaynaklar.
+// Sunucu api.alanadi.com'daysa web uygulaması https://app.alanadi.com kendiliğinden izinlidir.
 $ALLOWED_ORIGINS = ['https://localhost', 'capacitor://localhost'];
+$__host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+if (preg_match('/^api\.([a-z0-9-]+(\.[a-z0-9-]+)+)$/', $__host, $__m)) $ALLOWED_ORIGINS[] = 'https://app.' . $__m[1];
+unset($__host, $__m);
 if (is_file(__DIR__ . '/ayarlar.php')) {
     require __DIR__ . '/ayarlar.php';
 }
@@ -191,6 +195,11 @@ function db(string $dir): PDO
     $pdo->exec('CREATE TABLE IF NOT EXISTS invites (hash TEXT PRIMARY KEY, created_by INTEGER NOT NULL, expires INTEGER NOT NULL)');
     $pdo->exec('CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, name TEXT NOT NULL DEFAULT \'\', at INTEGER NOT NULL)');
     $pdo->exec('CREATE TABLE IF NOT EXISTS secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    // Sonradan eklenen sütunlar (eski kurulumlar kendiliğinden güncellenir)
+    $cols = array_column($pdo->query('PRAGMA table_info(users)')->fetchAll(), 'name');
+    foreach (['totp' => 'TEXT', 'totp_pending' => 'TEXT', 'totp_last' => 'INTEGER NOT NULL DEFAULT 0'] as $c => $type) {
+        if (!in_array($c, $cols, true)) $pdo->exec("ALTER TABLE users ADD COLUMN $c $type");
+    }
     return $pdo;
 }
 
@@ -374,6 +383,53 @@ function reauth(PDO $pdo, array $me, $given): void
     }
 }
 
+// ---------------------------------------------------------------------------
+// İki adımlı doğrulama (TOTP, RFC 6238): iPhone Şifreler, Google Authenticator vb. 6 haneli kodlar
+
+function base32_encode(string $bin): string
+{
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $bits = '';
+    foreach (str_split($bin) as $ch) $bits .= str_pad(decbin(ord($ch)), 8, '0', STR_PAD_LEFT);
+    $out = '';
+    foreach (str_split($bits, 5) as $chunk) $out .= $alphabet[bindec(str_pad($chunk, 5, '0'))];
+    return $out;
+}
+
+function base32_decode(string $s): string
+{
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $bits = '';
+    foreach (str_split(strtoupper($s)) as $ch) {
+        $i = strpos($alphabet, $ch);
+        if ($i === false) return '';
+        $bits .= str_pad(decbin($i), 5, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    foreach (str_split($bits, 8) as $byte) if (strlen($byte) === 8) $out .= chr(bindec($byte));
+    return $out;
+}
+
+function totp_at(string $secretB32, int $step): string
+{
+    $h = hash_hmac('sha1', pack('J', $step), base32_decode($secretB32), true);
+    $o = ord($h[19]) & 0xf;
+    $n = ((ord($h[$o]) & 0x7f) << 24) | (ord($h[$o + 1]) << 16) | (ord($h[$o + 2]) << 8) | ord($h[$o + 3]);
+    return str_pad((string)($n % 1000000), 6, '0', STR_PAD_LEFT);
+}
+
+/** Kod doğruysa kullanılan zaman adımını döner (±30 sn tolerans); aynı kod ikinci kez kullanılamaz */
+function totp_check(?string $secret, $code, int $last): ?int
+{
+    if (!$secret || !is_string($code) || !preg_match('/^\d{6}$/', $code)) return null;
+    $now = intdiv(time(), 30);
+    foreach ([0, -1, 1] as $d) {
+        $step = $now + $d;
+        if ($step > $last && hash_equals(totp_at($secret, $step), $code)) return $step;
+    }
+    return null;
+}
+
 /** Cihaz kimliği: oturum özetinin ilk 16 karakteri (oturum anahtarının kendisi değil) */
 function device_id(string $hash): string
 {
@@ -460,6 +516,16 @@ try {
                 record_fail($pdo, $name);
                 fail(403, 'Kullanıcı adı ya da parola yanlış');
             }
+            if (!empty($u['totp'])) {
+                $kod = $b['kod'] ?? null;
+                if ($kod === null || $kod === '') respond(403, ['ok' => false, 'error' => 'İki adımlı doğrulama kodunu girin', 'iki_adim' => true]);
+                $step = totp_check($u['totp'], $kod, (int)$u['totp_last']);
+                if ($step === null) {
+                    record_fail($pdo, $name);
+                    respond(403, ['ok' => false, 'error' => 'Doğrulama kodu yanlış ya da süresi geçmiş', 'iki_adim' => true]);
+                }
+                $pdo->prepare('UPDATE users SET totp_last = ? WHERE id = ?')->execute([$step, $u['id']]);
+            }
             if (password_needs_rehash($u['auth'], PASSWORD_DEFAULT)) {
                 $pdo->prepare('UPDATE users SET auth = ? WHERE id = ?')->execute([password_hash($b['auth'], PASSWORD_DEFAULT), $u['id']]);
             }
@@ -492,12 +558,14 @@ try {
             }
             $k = key_fields($b);
             $pdo->beginTransaction();
-            $pdo->prepare('UPDATE users SET salt = ?, kdf = ?, auth = ?, wrap = ? WHERE id = ?')
+            // Kurtarma anahtarı (120 bit) iki adımlı doğrulamanın yerine de geçer: telefon kaybolduysa
+            // kodlar da gitmiş olabilir. Doğrulama kapanır; kullanıcı yeniden açar.
+            $pdo->prepare('UPDATE users SET salt = ?, kdf = ?, auth = ?, wrap = ?, totp = NULL, totp_pending = NULL WHERE id = ?')
                 ->execute([$k['salt'], $k['kdf'], password_hash($k['auth'], PASSWORD_DEFAULT), $k['wrap'], $u['id']]);
             $pdo->prepare('DELETE FROM tokens WHERE user_id = ?')->execute([$u['id']]);
             $token = issue_token($pdo, (int)$u['id'], device_name($b['device'] ?? null));
             $pdo->commit();
-            respond(200, ['ok' => true, 'token' => $token, 'admin' => (bool)$u['admin']]);
+            respond(200, ['ok' => true, 'token' => $token, 'admin' => (bool)$u['admin'], 'iki_adim_kapandi' => !empty($u['totp'])]);
         }
 
         // Parola değiştir (mevcut parola gerekir); diğer cihazların oturumu kapanır
@@ -523,6 +591,48 @@ try {
             $rauth = str($b['rauth'] ?? null, 64, 'rauth', HEX64);
             $rwrap = str($b['rwrap'] ?? null, 200, 'rwrap', B64);
             $pdo->prepare('UPDATE users SET rauth = ?, rwrap = ? WHERE id = ?')->execute([password_hash($rauth, PASSWORD_DEFAULT), $rwrap, $me['user_id']]);
+            respond(200, ['ok' => true]);
+        }
+
+        // İki adımlı doğrulamayı aç, 1. adım: gizli anahtar üretilir (henüz etkin değil)
+        case 'iki-adim-baslat': {
+            $me = auth_user($pdo);
+            $b = body();
+            reauth($pdo, $me, $b['current'] ?? null);
+            $secret = base32_encode(random_bytes(20));
+            $pdo->prepare('UPDATE users SET totp_pending = ? WHERE id = ?')->execute([$secret, $me['user_id']]);
+            respond(200, ['ok' => true, 'secret' => $secret]);
+        }
+
+        // 2. adım: doğrulama uygulamasındaki ilk kod doğruysa etkinleşir
+        case 'iki-adim-onayla': {
+            $me = auth_user($pdo);
+            $b = body();
+            guard($pdo, $me['name']);
+            $q = $pdo->prepare('SELECT totp_pending FROM users WHERE id = ?');
+            $q->execute([$me['user_id']]);
+            $step = totp_check($q->fetchColumn() ?: null, $b['kod'] ?? null, 0);
+            if ($step === null) {
+                record_fail($pdo, $me['name']);
+                fail(403, 'Kod yanlış. Telefonun saatinin doğru olduğundan emin olup yeni kodu girin.');
+            }
+            $pdo->prepare('UPDATE users SET totp = totp_pending, totp_pending = NULL, totp_last = ? WHERE id = ?')->execute([$step, $me['user_id']]);
+            respond(200, ['ok' => true]);
+        }
+
+        // Kapat: mevcut parola ve geçerli bir kod gerekir
+        case 'iki-adim-kapat': {
+            $me = auth_user($pdo);
+            $b = body();
+            reauth($pdo, $me, $b['current'] ?? null);
+            $q = $pdo->prepare('SELECT totp, totp_last FROM users WHERE id = ?');
+            $q->execute([$me['user_id']]);
+            $u = $q->fetch();
+            if (!empty($u['totp']) && totp_check($u['totp'], $b['kod'] ?? null, (int)$u['totp_last']) === null) {
+                record_fail($pdo, $me['name']);
+                fail(403, 'Doğrulama kodu yanlış');
+            }
+            $pdo->prepare('UPDATE users SET totp = NULL, totp_pending = NULL WHERE id = ?')->execute([$me['user_id']]);
             respond(200, ['ok' => true]);
         }
 
@@ -604,7 +714,9 @@ try {
             $me = auth_user($pdo);
             $q = $pdo->prepare('SELECT hash, device, created, last_seen FROM tokens WHERE user_id = ? ORDER BY last_seen DESC');
             $q->execute([$me['user_id']]);
-            respond(200, ['ok' => true, 'admin' => (bool)$me['admin'], 'devices' => array_map(function ($r) use ($me) {
+            $t = $pdo->prepare('SELECT totp IS NOT NULL FROM users WHERE id = ?');
+            $t->execute([$me['user_id']]);
+            respond(200, ['ok' => true, 'admin' => (bool)$me['admin'], 'iki_adim' => (bool)$t->fetchColumn(), 'devices' => array_map(function ($r) use ($me) {
                 return ['id' => device_id($r['hash']), 'device' => $r['device'], 'created' => (int)$r['created'], 'lastSeen' => (int)$r['last_seen'], 'current' => $r['hash'] === $me['hash']];
             }, $q->fetchAll())]);
         }

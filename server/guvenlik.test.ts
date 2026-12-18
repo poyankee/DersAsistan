@@ -333,3 +333,94 @@ describe.skipIf(!hasPhp)('uygulama ↔ sunucu: uçtan uca hesap akışı', () =>
     }
   }, 60_000)
 })
+
+/** Testte doğrulama uygulamasının yerine geçer (RFC 6238, SHA-1, 6 hane) */
+function totp(secretB32: string, offsetSteps = 0): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  let bits = ''
+  for (const ch of secretB32) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0')
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)))
+  const step = Math.floor(Date.now() / 30000) + offsetSteps
+  const msg = Buffer.alloc(8)
+  msg.writeBigUInt64BE(BigInt(step))
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const h = require('node:crypto').createHmac('sha1', key).update(msg).digest() as Buffer
+  const o = h[19] & 0xf
+  return String(((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000)).padStart(6, '0')
+}
+
+describe.skipIf(!hasPhp)('sunucu: iki adımlı doğrulama', () => {
+  it('açılınca girişte kod istenir; yanlış/eski/tekrar kullanılan kod geçmez; kurtarma anahtarı kapatır', async () => {
+    const s = await startServer()
+    try {
+      const t = await ready(s)
+      expect((await post(s, 'cihazlar', {}, t)).json.iki_adim).toBe(false)
+      // Başlatmak mevcut parolayı ister
+      expect((await post(s, 'iki-adim-baslat', { current: 'f'.repeat(64) }, t)).status).toBe(403)
+      const st = await post(s, 'iki-adim-baslat', { current: AUTH }, t)
+      const secret = st.json.secret as string
+      expect(secret).toMatch(/^[A-Z2-7]{32}$/)
+      // Onaylanmadan etkin değil
+      expect((await post(s, 'giris', { user: 'ogretmen', auth: AUTH })).status).toBe(200)
+      expect((await post(s, 'iki-adim-onayla', { kod: '000000' }, t)).status).toBe(403)
+      expect((await post(s, 'iki-adim-onayla', { kod: totp(secret) }, t)).status).toBe(200)
+      expect((await post(s, 'cihazlar', {}, t)).json.iki_adim).toBe(true)
+
+      // Kodsuz giriş: kod istenir (oturum verilmez, veri anahtarı verilmez)
+      const noCode = await post(s, 'giris', { user: 'ogretmen', auth: AUTH })
+      expect(noCode.status).toBe(403)
+      expect(noCode.json.iki_adim).toBe(true)
+      expect(noCode.json.token).toBeUndefined()
+      expect(noCode.json.wrap).toBeUndefined()
+      expect((await post(s, 'giris', { user: 'ogretmen', auth: AUTH, kod: '123456' })).status).toBe(403)
+      // Kod doğru ama parola yanlışsa yine olmaz
+      expect((await post(s, 'giris', { user: 'ogretmen', auth: 'b'.repeat(64), kod: totp(secret, 1) })).status).toBe(403)
+      // 2 dk önceki kod geçmez
+      expect((await post(s, 'giris', { user: 'ogretmen', auth: AUTH, kod: totp(secret, -4) })).status).toBe(403)
+      const ok = await post(s, 'giris', { user: 'ogretmen', auth: AUTH, kod: totp(secret, 1) })
+      expect(ok.status).toBe(200)
+      expect(ok.json.wrap).toBe(WRAP)
+      // Aynı kod ikinci kez kullanılamaz (araya giren biri tekrar edemez)
+      expect((await post(s, 'giris', { user: 'ogretmen', auth: AUTH, kod: totp(secret, 1) })).status).toBe(403)
+
+      // Kapatmak parola + kod ister
+      expect((await post(s, 'iki-adim-kapat', { current: AUTH, kod: '000000' }, t)).status).toBe(403)
+
+      // Kurtarma anahtarı (telefon kayboldu): doğrulamayı da kapatır
+      const r = await post(s, 'kurtar', { user: 'ogretmen', rauth: RAUTH, salt: account.salt, kdf: account.kdf, auth: AUTH, wrap: WRAP })
+      expect(r.status).toBe(200)
+      expect(r.json.iki_adim_kapandi).toBe(true)
+      expect((await post(s, 'giris', { user: 'ogretmen', auth: AUTH })).status).toBe(200)
+    } finally {
+      s.proc.kill()
+    }
+  }, 60_000)
+
+  it('eski sürümle kurulmuş veritabanı kendiliğinden güncellenir (veri kaybolmaz)', async () => {
+    const s = await startServer()
+    try {
+      const t = await ready(s)
+      await post(s, 'gonder', { changes: [{ c: 'events', i: 'eski', d: 'QUJD', u: Date.now() }] }, t)
+      // Yeni sütunları silip eski şemayı taklit et
+      const db = readdirSync(join(s.dir, 'veri')).find((f) => /^ders-.*\.sqlite$/.test(f))!
+      execSync(`php -r '$p=new PDO("sqlite:${join(s.dir, 'veri', db)}"); foreach(["totp","totp_pending","totp_last"] as $c) $p->exec("ALTER TABLE users DROP COLUMN $c");'`)
+      const g = await post(s, 'giris', { user: 'ogretmen', auth: AUTH })
+      expect(g.status).toBe(200)
+      expect(((await post(s, 'al', { since: 0 }, g.json.token as string)).json.changes as { i: string }[]).map((c) => c.i)).toContain('eski')
+    } finally {
+      s.proc.kill()
+    }
+  })
+
+  it('api.X sunucusu yalnızca app.X web uygulamasına CORS izni verir', async () => {
+    const s = await startServer()
+    try {
+      const curl = (host: string, origin: string) => execSync(`curl -s -D - -o /dev/null -H 'Host: ${host}' -H 'Origin: ${origin}' ${s.url}`).toString()
+      expect(curl('api.ornek.com', 'https://app.ornek.com')).toMatch(/access-control-allow-origin: https:\/\/app\.ornek\.com/i)
+      expect(curl('api.ornek.com', 'https://app.kotu.com')).not.toMatch(/access-control-allow-origin/i)
+      expect(curl('api.ornek.com', 'http://app.ornek.com')).not.toMatch(/access-control-allow-origin/i)
+    } finally {
+      s.proc.kill()
+    }
+  })
+})

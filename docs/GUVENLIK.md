@@ -87,6 +87,31 @@ En önemli önlem yine de **PHP'nin güncel tutulmasıdır**: hosting panelinden
 - Sayfaya CSP eklendi (eklenti, çerçeve, form gönderimi kapalı); kodda `innerHTML`/`eval` gibi riskli kullanım yok.
 - İçe aktarılan dosyalar (.xls, .ics, .zip) yalnızca metin olarak işlenir, betik çalıştırılmaz.
 
+### İki adımlı doğrulama (TOTP)
+- Ayarlar → Hesap ve eşitleme → **İki adımlı doğrulama**: açıldığında girişte parolanın yanında doğrulama uygulamasının
+  (iPhone **Parolalar** uygulaması, Google Authenticator vb.) 6 haneli kodu da istenir. Parolanız ele geçirilse bile
+  telefonunuz olmadan hesaba girilemez.
+- Standart RFC 6238 (30 sn, 6 hane). Yalnızca ±30 sn saat farkı kabul edilir; **aynı kod ikinci kez kullanılamaz**
+  (araya girip kodu yakalayan biri tekrar kullanamaz). Kod sorulana kadar sunucu oturum ve şifreli anahtar vermez.
+- Açmak, kapatmak ve gizli anahtarı görmek parolanın yeniden girilmesini ister; kapatmak ayrıca geçerli kod ister.
+- Hatalı kodlar parola denemeleriyle aynı kaba kuvvet sınırına sayılır.
+- Telefon kaybolursa **kurtarma anahtarıyla** giriş yapılır; bu, iki adımlı doğrulamayı kapatır (sonra yeniden açın).
+
+### iPhone / web uygulaması (app.poyrazdogan.com)
+- Uygulama Safari'den **Ana Ekrana Ekle** ile kurulur; tüm veriler yine telefonda durur, sunucuya yalnızca şifreli kopya gider.
+- **Sıkı içerik güvenliği politikası (CSP):** sayfa yalnızca kendi dosyalarını çalıştırabilir ve yalnızca kendi sunucusuyla
+  (`api.poyrazdogan.com`) konuşabilir. Dışarıdan betik, çerçeve, form gönderimi, eklenti yasak. Biri sayfaya kod sokmayı
+  başarsa bile verileri başka bir adrese gönderemez. Uçtan uca testler bu politika altında çalışır; ihlal testi bozar.
+- **HSTS, X-Frame-Options, nosniff, Referrer-Policy: no-referrer, Permissions-Policy, COOP/CORP** başlıkları;
+  yalnızca HTTPS, yalnızca GET; klasörde PHP çalıştırılması kapalı (biri dosya yüklese bile çalışmaz).
+- Çevrimdışı çalışma için servis çalışanı (service worker) yalnızca kendi dosyalarını önbelleğe alır; **hesap ve veri
+  istekleri hiçbir zaman önbelleğe alınmaz**. Her sürümde önbellek adı değişir, eski dosyalar atılır.
+- API sunucusu yalnızca `https://app.<alan adı>` adresine CORS izni verir.
+- **Günlük bütünlük denetimi:** her pakette dosyaların SHA-256 listesi (`butunluk.json`) vardır. GitHub her gün ve her
+  derlemeden sonra canlı sitedeki **her dosyayı** indirip Releases'te yayımlanmış listeyle karşılaştırır, güvenlik
+  başlıklarını da denetler. Tek bir bayt değişse iş başarısız olur ve GitHub size **e-posta** gönderir.
+- Web yükleme için ayrı bir FTP hesabı kullanılır; bu hesap yalnızca `app` klasörünü görür.
+
 ### Güncellemeler
 - Güncellemeler önce kendi sunucumuzdan (`api.poyrazdogan.com/guncelleme`), olmazsa GitHub'dan **HTTPS** ile indirilir.
 - **Sürüm dosyası dijital olarak imzalıdır (ECDSA P-256).** Gizli anahtar yalnızca derleme ortamında durur; uygulama içine
@@ -108,9 +133,10 @@ En önemli önlem yine de **PHP'nin güncel tutulmasıdır**: hosting panelinden
 
 Her derlemede otomatik çalışır:
 
-- `server/guvenlik.test.ts` — gerçek PHP sunucusuna 19 senaryo: davetsiz hesap açma, davet kodunu tekrar kullanma, başka hesabın verisini okuma, yanlış kurtarma anahtarı, parolasız parola değiştirme, JSON dışı (form/multipart) istek, uygulama ↔ sunucu hesap akışı (kayıt → giriş → parola değiştirme → kurtarma; sunucu dosyasında anahtar/parola bulunmadığı denetlenir), kurulumu kodsuz/yanlış kodla ele geçirme,
+- `server/guvenlik.test.ts` — gerçek PHP sunucusuna 22 senaryo: davetsiz hesap açma, davet kodunu tekrar kullanma, başka hesabın verisini okuma, yanlış kurtarma anahtarı, parolasız parola değiştirme, JSON dışı (form/multipart) istek, uygulama ↔ sunucu hesap akışı (kayıt → giriş → parola değiştirme → kurtarma; sunucu dosyasında anahtar/parola bulunmadığı denetlenir), kurulumu kodsuz/yanlış kodla ele geçirme,
   kurulum kodu ve parola kaba kuvveti, oturumsuz/sahte oturumla erişim, SQL enjeksiyonu, şifresiz veri gönderme,
-  aşırı büyük istek, ileri saatli kayıt kilitleme, kullanıcı adı tespiti, kaybolan cihazı kaldırma, CORS, güvenlik başlıkları.
+  aşırı büyük istek, ileri saatli kayıt kilitleme, kullanıcı adı tespiti, kaybolan cihazı kaldırma, CORS, güvenlik başlıkları,
+  iki adımlı doğrulama (kodsuz/yanlış/eski/tekrar kullanılan kod, kurtarma anahtarıyla kapatma), eski veritabanının güncellenmesi.
 - `src/lib/guvenlik.test.ts` — sunucuya erişen birinin kayıt silmesi/sahte kayıt eklemesi/şifreli kayıtları yer
   değiştirmesi, yanlış anahtar, şifreli silme işaretleri, HTTPS zorunluluğu, güncelleme paketi ve dosya yolu denetimleri.
 - `src/lib/sync.test.ts` — şifreleme ve anahtar türetme.
@@ -128,4 +154,6 @@ Her derlemede otomatik çalışır:
 | **Görev ekleri** | Dosya/fotoğraf ekleri yalnızca cihazda durur, yedeğe ve eşitlemeye girmez. | — |
 | **Kullanılan sürüm** | Hostingdeki PHP güncel olmalı. | Panelden PHP 8.3+ seçin. |
 | **Hosting paneli ele geçirilirse** | Saldırgan şifreli dosyayı alabilir; okuyamaz ama zayıf parolayı çevrimdışı deneyebilir. Sunucu dosyasını değiştirebilir (uygulama yine de şifreyi cihazda çözer, parola sunucuya gitmez). | Panel parolası güçlü olsun, iki adımlı doğrulamayı açın. |
+| **Web uygulamasının kodu sunucudan gelir** | Android'de güncellemeler imzalıdır; iPhone'da ise Safari uygulamayı her açılışta sunucudan alır. Hosting ele geçirilirse saldırgan sayfayı değiştirip girilen parolayı çalmaya çalışabilir. (Apple, mağaza dışında imzalı uygulama kurmaya izin vermez.) | Bunun için: hosting paneline **2FA**, web klasörü için ayrı ve kısıtlı FTP hesabı, sıkı CSP (çalınan bilgi başka adrese gönderilemez), **günlük bütünlük denetimi** (değişiklikte e-posta), hesapta **iki adımlı doğrulama** (parola çalınsa da giriş olmaz). E-posta gelirse uygulamayı açmadan önce panel parolasını değiştirip dosyaları Releases'teki paketle yeniden yükleyin. |
+| **iPhone verisi** | Safari, ana ekrana eklenmemiş sitelerin verisini uzun süre kullanılmazsa silebilir. | Uygulamayı daima ana ekran simgesinden açın; hesapla eşitleme açıkken veriler sunucudaki şifreli kopyadan geri gelir. |
 | **Herkese açık kod** | GitHub deposu açıkken kod herkesçe okunabilir. Güvenlik koda değil anahtarlara dayandığı için veriler tehlikeye girmez; depoda kişisel veri yok. | İsterseniz depo gizli yapılabilir (güncellemeler o zaman sunucunuzdan dağıtılır). |

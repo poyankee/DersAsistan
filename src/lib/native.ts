@@ -71,7 +71,11 @@ export function refreshWidget() {
  * Eski APK'larda bu yerel işlev yoktur; sessizce atlanır.
  */
 export function setSystemBars(color: string, light: boolean) {
-  if (!isNative) return
+  if (!isNative) {
+    // Web / iPhone: tarayıcı çubuğu ve Ana Ekran uygulamasının üst çubuğu temanın renginde
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
+    return
+  }
   try {
     if (!widgetBridge) widgetBridge = registerPlugin<WidgetBridgePlugin>('WidgetBridge')
     widgetBridge.setSystemBars({ color, light }).catch(() => undefined)

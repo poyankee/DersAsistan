@@ -1,8 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Check, Cloud, CloudOff, Copy, KeyRound, Laptop, LockKeyhole, RefreshCw, ShieldCheck, Smartphone, Tablet, UserPlus } from 'lucide-react'
 import {
-  DEFAULT_SERVER, changePassword, connect, createAccount, createInvite, disconnect, isRecoveryKey, listDevices, loadConfig, login,
-  normalizeServer, passwordProblem, recoverAccount, removeDevice, renewRecoveryKey, serverHasData, serverStatus, type SyncConfig,
+  DEFAULT_SERVER, accountInfo, changePassword, confirmTwoFactor, connect, createAccount, createInvite, disableTwoFactor, disconnect, isRecoveryKey, loadConfig, login,
+  normalizeServer, passwordProblem, recoverAccount, removeDevice, renewRecoveryKey, serverHasData, serverStatus, startTwoFactor, SyncError, type AccountInfo, type SyncConfig,
 } from '../lib/sync'
 import { onSyncStatus, refreshSyncStatus, syncNow, syncStatus } from '../lib/syncManager'
 import { emptyData, getData, setData, useData } from '../lib/store'
@@ -62,9 +62,10 @@ function RecoveryKeyModal({ value, onDone }: { value: string; onDone: () => void
 
 function Connected({ cfg, onOff }: { cfg: SyncConfig; onOff: () => void }) {
   const status = useSyncExternalStore(onSyncStatus, syncStatus)
-  const [devices, setDevices] = useState<Awaited<ReturnType<typeof listDevices>> | null>(null)
-  const [dialog, setDialog] = useState<'' | 'parola' | 'kurtarma' | 'davet'>('')
-  const reload = () => listDevices(cfg).then(setDevices).catch(() => setDevices(null))
+  const [info, setInfo] = useState<AccountInfo | null>(null)
+  const devices = info?.devices
+  const [dialog, setDialog] = useState<'' | 'parola' | 'kurtarma' | 'davet' | 'iki-adim'>('')
+  const reload = () => accountInfo(cfg).then(setInfo).catch(() => setInfo(null))
   useEffect(() => {
     reload()
   }, [cfg]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -87,6 +88,13 @@ function Connected({ cfg, onOff }: { cfg: SyncConfig; onOff: () => void }) {
       <div className={'sync-status' + (status.kind === 'error' ? ' err' : '')}>
         <RefreshCw size={15} className={status.kind === 'syncing' ? 'spin' : ''} /> {text}
       </div>
+      {info && (
+        <div className={'twofa-row' + (info.twoFactor ? ' on' : '')}>
+          <Smartphone size={16} />
+          <span className="grow"><b>İki adımlı doğrulama: {info.twoFactor ? 'Açık' : 'Kapalı'}</b><br /><small className="muted">{info.twoFactor ? 'Yeni bir cihazda giriş için parolanın yanında telefonunuzdaki 6 haneli kod da istenir.' : 'Parolanız bir yerde ele geçse bile hesabınıza girilemesin: girişte telefonunuzdaki 6 haneli kod da sorulur.'}</small></span>
+          <button className={'btn small' + (info.twoFactor ? ' ghost' : ' primary')} onClick={() => setDialog('iki-adim')}>{info.twoFactor ? 'Kapat' : 'Aç (önerilir)'}</button>
+        </div>
+      )}
       <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
         <button className="btn small" disabled={status.kind === 'syncing'} onClick={() => syncNow()}><RefreshCw size={14} /> Şimdi eşitle</button>
         <button className="btn small ghost" onClick={() => setDialog('parola')}><LockKeyhole size={14} /> Parolayı değiştir</button>
@@ -138,7 +146,84 @@ function Connected({ cfg, onOff }: { cfg: SyncConfig; onOff: () => void }) {
       {dialog === 'parola' && <PasswordDialog cfg={cfg} onClose={() => { setDialog(''); reload() }} />}
       {dialog === 'kurtarma' && <RenewRecoveryDialog cfg={cfg} onClose={() => setDialog('')} />}
       {dialog === 'davet' && <InviteDialog cfg={cfg} onClose={() => setDialog('')} />}
+      {dialog === 'iki-adim' && info && <TwoFactorDialog cfg={cfg} enabled={info.twoFactor} onClose={() => { setDialog(''); reload() }} />}
     </>
+  )
+}
+
+const isApple = /iPhone|iPad|Macintosh/.test(navigator.userAgent)
+
+/** İki adımlı doğrulamayı aç / kapat */
+function TwoFactorDialog({ cfg, enabled, onClose }: { cfg: SyncConfig; enabled: boolean; onClose: () => void }) {
+  const [cur, setCur] = useState('')
+  const [kod, setKod] = useState('')
+  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setError('')
+    try {
+      await fn()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const codeInput = (
+    <label className="field"><span>6 haneli doğrulama kodu</span>
+      <input value={kod} onChange={(e) => setKod(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="code-input" />
+    </label>
+  )
+  if (done) {
+    return (
+      <Modal title="İki adımlı doğrulama" onClose={onClose}>
+        <p className="ok">{enabled ? 'İki adımlı doğrulama kapatıldı.' : 'İki adımlı doğrulama açıldı. Yeni bir cihazda girişte kod da istenecek.'}</p>
+        {!enabled && <p className="muted small">Telefonunuz kaybolursa kurtarma anahtarınızla giriş yapabilirsiniz (doğrulama o zaman kapanır, yeniden açarsınız).</p>}
+        <div className="modal-foot"><button className="btn primary" onClick={onClose}>Tamam</button></div>
+      </Modal>
+    )
+  }
+  if (enabled) {
+    return (
+      <Modal title="İki adımlı doğrulamayı kapat" onClose={onClose}>
+        <p className="warn-text small">Kapatırsanız hesabınızı yalnızca parola korur.</p>
+        <label className="field"><span>Mevcut parola</span><input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" /></label>
+        {codeInput}
+        {error && <div className="error small">{error}</div>}
+        <div className="modal-foot"><button className="btn danger" disabled={busy || !cur || kod.length !== 6} onClick={() => run(async () => { await disableTwoFactor(cfg, cur, kod); setDone(true) })}>Kapat</button></div>
+      </Modal>
+    )
+  }
+  return (
+    <Modal title="İki adımlı doğrulamayı aç" onClose={onClose}>
+      {!setup ? (
+        <>
+          <p className="muted small">Girişte parolanın yanında, telefonunuzdaki doğrulama uygulamasının ürettiği ve 30 saniyede bir değişen 6 haneli kod da istenir. {isApple ? 'iPhone\'da ayrı bir uygulama gerekmez: Şifreler uygulaması kodları üretir.' : 'Google Authenticator ya da benzeri bir uygulama kullanabilirsiniz.'}</p>
+          <label className="field"><span>Mevcut parola</span><input type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" /></label>
+          {error && <div className="error small">{error}</div>}
+          <div className="modal-foot"><button className="btn primary" disabled={busy || !cur} onClick={() => run(async () => setSetup(await startTwoFactor(cfg, cur)))}>{busy ? 'Hazırlanıyor…' : 'Devam'}</button></div>
+        </>
+      ) : (
+        <>
+          <ol className="steps small">
+            <li>
+              {isApple ? 'Aşağıdaki düğmeye dokunun; Şifreler uygulaması açılır ve "Ders Asistanı" için doğrulama kodu ekler.' : 'Doğrulama uygulamasında "Kurulum anahtarı gir" deyin ve aşağıdaki anahtarı yazın (ya da düğmeye dokunun).'}
+              <div style={{ margin: '8px 0' }}><a className="btn small primary" href={setup.uri}>Doğrulama uygulamasına ekle</a></div>
+              <small className="muted">Kurulum anahtarı (elle eklemek için):</small>
+              <div className="recovery-key small-key">{setup.secret.match(/.{1,4}/g)!.join(' ')}</div>
+              <button className="btn small" onClick={() => copy(setup.secret)}><Copy size={14} /> Kopyala</button>
+            </li>
+            <li>Uygulamanın gösterdiği 6 haneli kodu girin:</li>
+          </ol>
+          {codeInput}
+          {error && <div className="error small">{error}</div>}
+          <div className="modal-foot"><button className="btn primary" disabled={busy || kod.length !== 6} onClick={() => run(async () => { await confirmTwoFactor(cfg, kod); setDone(true) })}>Etkinleştir</button></div>
+        </>
+      )}
+    </Modal>
   )
 }
 
@@ -257,6 +342,8 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
   const [warn, setWarn] = useState('')
   const [choose, setChoose] = useState<SyncConfig | null>(null)
   const [recovery, setRecovery] = useState<{ key: string; cfg: SyncConfig } | null>(null)
+  const [needCode, setNeedCode] = useState(false)
+  const [kod, setKod] = useState('')
 
   const localHasData = data.events.length + data.students.length + data.tasks.length > 0
 
@@ -298,9 +385,16 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
       } else if (mode === 'kurtar') {
         await afterLogin(await recoverAccount(server, u, rk, password, dev))
       } else {
-        await afterLogin(await login(server, u, password, dev))
+        await afterLogin(await login(server, u, password, dev, needCode ? kod : undefined))
       }
     } catch (e) {
+      if (e instanceof SyncError && e.needsCode && mode === 'giris') {
+        // Parola doğru; hesapta iki adımlı doğrulama açık
+        if (needCode) setError((e as Error).message)
+        setNeedCode(true)
+        setKod('')
+        return
+      }
       setError((e as Error).message)
     } finally {
       setBusy('')
@@ -333,6 +427,12 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
         </label>
       )}
       <label className="field"><span>{mode === 'kurtar' ? 'Yeni parola' : 'Parola'}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'giris' ? 'current-password' : 'new-password'} onKeyDown={(e) => e.key === 'Enter' && mode === 'giris' && submit()} /></label>
+      {mode === 'giris' && needCode && (
+        <label className="field"><span>Doğrulama kodu</span>
+          <input value={kod} onChange={(e) => setKod(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="code-input" autoFocus onKeyDown={(e) => e.key === 'Enter' && kod.length === 6 && submit()} />
+          <small className="muted">Telefonunuzdaki doğrulama uygulamasında (iPhone'da Şifreler) "Ders Asistanı" için gösterilen 6 haneli kod. Telefonu kaybettiyseniz "Parolamı unuttum"dan kurtarma anahtarıyla girin.</small>
+        </label>
+      )}
       {mode !== 'giris' && <label className="field"><span>{mode === 'kurtar' ? 'Yeni parola (tekrar)' : 'Parola (tekrar)'}</span><input type="password" value={password2} onChange={(e) => setPassword2(e.target.value)} autoComplete="new-password" /></label>}
       {mode === 'kayit' && (
         <>
@@ -344,7 +444,7 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
           <p className="muted small">En az 10 karakter. En güvenlisi birkaç kelimelik bir cümle (ör. "mavi kalem 3 sabah çay"). Hesap açılınca size bir <b>kurtarma anahtarı</b> verilir.</p>
         </>
       )}
-      <button className="btn primary" disabled={!!busy || !user.trim() || !password} onClick={submit}>{label}</button>
+      <button className="btn primary" disabled={!!busy || !user.trim() || !password || (mode === 'giris' && needCode && kod.length !== 6)} onClick={submit}>{label}</button>
       {mode === 'giris' && <button className="link-btn small" style={{ marginLeft: 12 }} onClick={() => { setMode('kurtar'); setError('') }}>Parolamı unuttum</button>}
       {mode === 'kurtar' && <button className="link-btn small" style={{ marginLeft: 12 }} onClick={() => setMode('giris')}>Girişe dön</button>}
       {!customServer && <p className="muted small"><button className="link-btn" onClick={() => { setCustomServer(true); setServer('') }}>Başka bir sunucu kullan</button></p>}

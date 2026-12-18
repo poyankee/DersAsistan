@@ -1,0 +1,31 @@
+name: Canlı site bütünlük denetimi
+# Her gün app.poyrazdogan.com'daki dosyaları Releases'te yayımlanmış hâlleriyle karşılaştırır.
+# Biri hostinge sızıp uygulamayı değiştirirse bu iş BAŞARISIZ olur ve GitHub size e-posta gönderir.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Android APK']
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  denetle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Yayımlanmış sürümlerin listelerini indir
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p beklenen
+          for tag in $(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq '.[].tag_name'); do
+            gh release download "$tag" -R "${{ github.repository }}" -p butunluk.json -O "beklenen/butunluk-$tag.json" 2>/dev/null || true
+          done
+          ls beklenen
+      - name: Canlı siteyi denetle
+        run: node scripts/check-live.mjs "${{ vars.APP_URL || 'https://app.poyrazdogan.com/' }}" beklenen

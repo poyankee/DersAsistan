@@ -1,6 +1,6 @@
 import type { AppData } from './types'
 import { addDays, nowHM, todayISO } from './date'
-import { activeScene } from './scenes'
+import { SADE_ACCENT, activeScene } from './scenes'
 import { accentOf } from './accent'
 import { pendingLogs } from './lessonLog'
 import { payReminders } from './reminders'
@@ -44,7 +44,7 @@ export function widgetPayload(d: AppData): string {
     .map((t) => ({ id: t.id, title: t.title, late: !!t.due && t.due < from }))
   // v3: temanın renkleri, hatırlatmalar ve geri sayım (diğer widget'lar için)
   const sc = activeScene(d.settings.scene, from)
-  const a = sc ?? accentOf(d.settings.accent)
+  const a = sc ?? (d.settings.scene === 'sade' ? SADE_ACCENT : accentOf(d.settings.accent))
   const theme = { a: hslHex(a.h, Math.min(70, a.s + 8), a.l), a2: hslHex(a.h2, Math.min(70, a.s + 8), Math.max(20, a.l - 10)), soft: hslHex(a.h, 45, 94) }
   const now = nowHM()
   const lateTasks = d.tasks.filter((t) => !t.done && t.due && t.due < from)

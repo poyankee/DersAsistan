@@ -1,6 +1,10 @@
 /** Manzaralı temalar: her biri kendi ana rengini, renk tonlarını ve manzarasını getirir */
 export type SceneId = 'gunbatimi' | 'sonbahar' | 'orman' | 'kis' | 'cayir' | 'lavanta' | 'gece'
-export type SceneSetting = SceneId | 'otomatik' | 'klasik'
+/** 'sade': manzarasız, DESIGN.md'deki (Apple tarzı) sade görünüm */
+export type SceneSetting = SceneId | 'otomatik' | 'klasik' | 'sade'
+
+/** Sade temanın tek vurgu rengi (Action Blue #0066cc) */
+export const SADE_ACCENT = { h: 210, s: 100, l: 40, h2: 210 }
 
 export interface SceneDef {
   id: SceneId
@@ -36,6 +40,7 @@ export function seasonScene(month: number): SceneId {
 
 /** Ayara göre etkin manzara (klasik görünümde yok) */
 export function activeScene(setting: SceneSetting | undefined, today: string): SceneDef | null {
+  if (setting === 'sade') return null
   // "Klasik renkli" tema kaldırıldı; eski ayar Gün batımı olarak açılır
   const s = !setting || setting === 'klasik' ? 'gunbatimi' : setting
   const id = s === 'otomatik' ? seasonScene(Number(today.slice(5, 7))) : s

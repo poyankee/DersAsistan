@@ -78,6 +78,10 @@ export function AppearancePanel() {
       <div className="field">
         <span>Tema</span>
         <div className="scene-list">
+          <button className={'scene-card' + (sceneSet === 'sade' ? ' sel' : '')} onClick={() => setSettings({ scene: 'sade' })} aria-pressed={sceneSet === 'sade'}>
+            <div className="sade-thumb" aria-hidden="true"><i /><b /><b /><em /></div>
+            <span>Sade</span>
+          </button>
           {SCENES.map((sc) => (
             <button key={sc.id} data-scene={sc.id} className={'scene-card' + (sceneSet === sc.id ? ' sel' : '')} onClick={() => setSettings({ scene: sc.id })} aria-pressed={sceneSet === sc.id}>
               <div className="scene-thumb"><Landscape scene={sc} variant="full" /></div>

@@ -15,6 +15,14 @@
     if (p.dark === 'auto') p.dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
     var scene = p.scene || 'gunbatimi'
     var night = scene === 'gece' || p.dark
+    // Sade tema: manzara yok; düz zemin ve logo (index.html'deki hâli)
+    if (scene === 'sade') {
+      root.className = 'sp-sade'
+      root.style.background = night ? '#000000' : '#f5f5f7'
+      root.style.color = night ? '#f5f5f7' : '#1d1d1f'
+      root.innerHTML = '<div class="sp-center"><img class="sp-logo" src="icon.svg" alt=""><h1>Ders Asistanı</h1><p>Öğretmen ajandası</p></div>'
+      return
+    }
 
     // Temaların gündüz renkleri: gök (üst, alt), güneş, uzak/orta/yakın dağ, ağaçlar, yazı
     var DAY = {

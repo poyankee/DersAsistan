@@ -11,3 +11,5 @@ android/signing/
 update/
 e2e/visual-out/
 web-dist/
+e2e/.tmp/
+onizleme/

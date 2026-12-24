@@ -1,0 +1,164 @@
+/* ============ "Sade" tema — DESIGN.md (Apple tarzı tasarım dili) ============
+   Kurallar: tek vurgu rengi (Action Blue), gradyan yok, kartlarda/butonlarda gölge yok,
+   ayrım yüzey rengi değişimiyle yapılır; başlıklar 600 kalınlık ve hafif sıkı harf aralığı;
+   eylem butonları hap (pill) biçiminde, basınca %95 küçülür; kartlar 18 px köşe + ince çizgi.
+   Yazı tipi: iPhone/iPad/Mac'te sistemin kendi SF Pro'su (dosya gömülmez, lisans gereği);
+   Android'de DESIGN.md'nin önerdiği Inter. */
+
+/* ---------- Belirteçler (açık) ---------- */
+:root[data-design="sade"] {
+  --primary: #0066cc;
+  --primary-2: #0066cc;
+  --grad: #0066cc;            /* gradyan yok: dolgu butonlar düz mavi */
+  --primary-soft: #e8f1fb;
+  --primary-text: #ffffff;
+  --glow: transparent;
+  --focus: #0071e3;
+
+  --bg: #f5f5f7;              /* parchment */
+  --bg-art: none;
+  --surface: #ffffff;
+  --surface-2: #f5f5f7;
+  --surface-3: #e8e8ed;
+  --glass: rgba(245, 245, 247, .8);
+  --text: #1d1d1f;            /* ink */
+  --text-2: #424245;
+  --muted: #6e6e73;
+  --line: rgba(0, 0, 0, .08); /* soft hairline */
+  --line-strong: #d2d2d7;
+  --danger: #d70015;
+  --danger-soft: #fff0f1;
+  --success: #248a3d;
+  --success-soft: #eaf6ec;
+  --warn: #b25000;
+  --warn-soft: #fff4e5;
+
+  --radius-sm: 8px;
+  --radius: 11px;
+  --radius-lg: 18px;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, .22); /* yalnızca açılır pencereler: içeriğin üstünde durduğu belli olsun */
+
+  --display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter Variable', system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', system-ui, sans-serif;
+  font-feature-settings: normal;
+  letter-spacing: -0.01em;
+  color-scheme: light;
+}
+
+/* ---------- Belirteçler (koyu): siyah zemin, koyu gri yüzeyler, gökyüzü mavisi bağlantılar ---------- */
+@media (prefers-color-scheme: dark) {
+  :root[data-design="sade"]:not([data-theme="light"]) {
+    --primary: #2997ff; --primary-soft: #0d2a4a; --bg: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --surface-3: #3a3a3c;
+    --glass: rgba(22, 22, 23, .8); --text: #f5f5f7; --text-2: #d2d2d7; --muted: #a1a1a6; --line: rgba(255, 255, 255, .1); --line-strong: #48484a;
+    --danger: #ff6961; --danger-soft: #3a1010; --success: #30d158; --success-soft: #0e2a16; --warn: #ffb340; --warn-soft: #33240b;
+    --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, .7); color-scheme: dark;
+  }
+}
+:root[data-design="sade"][data-theme="dark"] {
+  --primary: #2997ff; --primary-soft: #0d2a4a; --bg: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --surface-3: #3a3a3c;
+  --glass: rgba(22, 22, 23, .8); --text: #f5f5f7; --text-2: #d2d2d7; --muted: #a1a1a6; --line: rgba(255, 255, 255, .1); --line-strong: #48484a;
+  --danger: #ff6961; --danger-soft: #3a1010; --success: #30d158; --success-soft: #0e2a16; --warn: #ffb340; --warn-soft: #33240b;
+  --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, .7); color-scheme: dark;
+}
+
+[data-design="sade"] body { background: var(--bg); }
+[data-design="sade"] :focus-visible { outline: 2px solid var(--focus, #0071e3); outline-offset: 2px; }
+
+/* ---------- Butonlar ---------- */
+[data-design="sade"] .btn { border-radius: 980px; box-shadow: none; font-weight: 400; font-size: 15px; padding: 9px 18px; letter-spacing: -0.016em; }
+[data-design="sade"] .btn.small { border-radius: 980px; padding: 6px 13px; font-size: 13px; }
+[data-design="sade"] .btn.primary, [data-design="sade"] .btn.primary:hover { background: #0066cc; color: #fff; box-shadow: none; filter: none; }
+[data-design="sade"] .btn.primary:hover { background: #0071e3; }
+[data-design="sade"] .btn:not(.primary):not(.ghost):not(.danger):not(.success) { color: var(--primary); border-color: var(--line); }
+[data-design="sade"] .btn:active, [data-design="sade"] .round-btn:active, [data-design="sade"] .chip:active { transform: scale(.95); }
+[data-design="sade"] .chip { border-radius: 980px; font-weight: 400; }
+[data-design="sade"] .seg { border-radius: 9px; padding: 2px; background: var(--surface-3); }
+[data-design="sade"] .seg button { border-radius: 7px; font-weight: 500; }
+[data-design="sade"] .seg button.active { color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+[data-design="sade"] .field input, [data-design="sade"] .field select, [data-design="sade"] .field textarea { border-radius: 11px; }
+
+/* ---------- Çerçeve: kenar menüsü ve alt gezinme (buzlu cam, gölgesiz) ---------- */
+[data-design="sade"] .sidebar { background: var(--glass); border-right: 1px solid var(--line); }
+[data-design="sade"] .brand b { background: none; color: var(--text); font-weight: 600; letter-spacing: -0.02em; }
+[data-design="sade"] .side-nav button { border-radius: 10px; font-weight: 400; color: var(--text); }
+[data-design="sade"] .side-nav button:hover { background: rgba(0, 0, 0, .04); transform: none; }
+[data-design="sade"] .side-nav button.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; box-shadow: none; }
+[data-design="sade"] .create-btn { border-radius: 980px; }
+[data-design="sade"] .bottom-nav { box-shadow: none; border-radius: 22px; border-color: var(--line); }
+[data-design="sade"] .bottom-nav button.active .pill { background: none; color: var(--primary); transform: none; box-shadow: none; }
+[data-design="sade"] .bottom-nav button.active { font-weight: 600; }
+[data-design="sade"] .fab { background: #0066cc; color: #fff; border-radius: 50%; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .3); }
+[data-design="sade"] .fab:hover { transform: scale(1.04); }
+[data-design="sade"] .fab:active { transform: scale(.95); }
+
+/* =================== Bugün sayfası =================== */
+[data-design="sade"] .home-head { min-height: 0; margin-bottom: 20px; }
+[data-design="sade"] .home-hello h1 { font-family: var(--display); font-weight: 600; font-size: clamp(30px, 4vw, 40px); line-height: 1.1; letter-spacing: -0.025em; margin: 6px 0 8px; }
+[data-design="sade"] .home-hello p { font-size: 17px; color: var(--text-2); letter-spacing: -0.022em; }
+[data-design="sade"] .home-hello p svg { color: var(--muted); }
+[data-design="sade"] .round-btn { border: 0; background: var(--surface-3); width: 44px; height: 44px; box-shadow: none; }
+[data-design="sade"] .round-btn:hover { transform: none; background: var(--line-strong); }
+[data-design="sade"] .avatar-btn { width: 44px; height: 44px; background: var(--text); color: var(--bg); font-weight: 600; box-shadow: none; }
+[data-design="sade"] .bell-dot { background: #ff3b30; box-shadow: 0 0 0 2px var(--bg); font-weight: 600; }
+
+[data-design="sade"] .home-date { font-size: 21px; margin-bottom: 20px; }
+[data-design="sade"] .home-date b { font-weight: 600; letter-spacing: 0.011em; }
+[data-design="sade"] .home-date > svg { color: var(--muted); }
+[data-design="sade"] .day-chip, [data-design="sade"] .home-date .btn { background: var(--surface); }
+
+[data-design="sade"] .home-grid { gap: 20px; }
+[data-design="sade"] .hcard { border-radius: 18px; border: 1px solid var(--line); box-shadow: none; padding: 24px; }
+[data-design="sade"] .hcard-head { margin-bottom: 16px; }
+[data-design="sade"] .hcard-head h3 { font-family: var(--display); font-size: 21px; font-weight: 600; letter-spacing: 0.011em; gap: 10px; }
+[data-design="sade"] .hcard-head h3 svg { color: var(--muted); }
+[data-design="sade"] .link-head { color: var(--primary); font-weight: 400; font-size: 15px; }
+[data-design="sade"] .link-head:hover { background: none; text-decoration: underline; }
+[data-design="sade"] .count-pill { border-radius: 980px; font-weight: 600; }
+
+/* Zaman çizelgesi */
+[data-design="sade"] .tl-card { border-radius: 14px; background: var(--surface-2); border: 0; }
+[data-design="sade"] .tl-card b { font-weight: 600; font-size: 17px; letter-spacing: -0.022em; }
+[data-design="sade"] .tl-item:hover .tl-card { transform: none; background: var(--surface-3); }
+[data-design="sade"] .tl-item.live .tl-card { background: var(--primary-soft); }
+[data-design="sade"] .timeline::after { height: 1px; background: var(--line-strong); }
+[data-design="sade"] .tl-dot { width: 12px; height: 12px; border-width: 2px; border-color: var(--line-strong); }
+[data-design="sade"] .tl-item.live .tl-dot, [data-design="sade"] .tl-item.past .tl-dot { box-shadow: none; }
+
+/* Sıradaki ders: koyu "karo" (DESIGN.md product-tile-dark), manzara ve gradyan yok */
+[data-design="sade"] .next-card:not(.empty) { background: #1d1d1f; color: #fff; box-shadow: none; border: 0; }
+[data-design="sade"] .next-card:not(.empty):hover { transform: none; }
+[data-design="sade"] .next-card .card-scene { display: none; }
+[data-design="sade"] .next-label { font-size: 14px; font-weight: 600; color: #a1a1a6; opacity: 1; letter-spacing: -0.016em; }
+[data-design="sade"] .next-title { font-weight: 600; font-size: clamp(28px, 3vw, 40px); letter-spacing: -0.025em; line-height: 1.1; }
+[data-design="sade"] .next-row { font-size: 17px; opacity: 1; color: #d2d2d7; letter-spacing: -0.022em; }
+[data-design="sade"] .next-btn { background: #0066cc; color: #fff; font-weight: 400; font-size: 17px; padding: 11px 22px; box-shadow: none; letter-spacing: -0.022em; transition: transform .15s; }
+[data-design="sade"] .next-card:active .next-btn { transform: scale(.95); }
+[data-design="sade"] .next-btn svg { fill: currentColor; }
+[data-design="sade"] .next-card.empty { border: 1px dashed var(--line-strong); background: var(--surface); }
+
+/* İç kutular: renkli zeminler yerine nötr yüzey */
+[data-design="sade"] .quick-grid button { border-radius: 14px; font-weight: 400; }
+[data-design="sade"] .quick-grid button:hover { transform: none; background: var(--surface-3); }
+[data-design="sade"] .qi { border-radius: 50%; border: 0; background: var(--surface); color: var(--primary); }
+[data-design="sade"] .qi.accent { background: #0066cc; }
+[data-design="sade"] .ws { border-radius: 14px; }
+[data-design="sade"] .ws.a, [data-design="sade"] .ws.b, [data-design="sade"] .ws.c { background: var(--surface-2); }
+[data-design="sade"] .ws b { font-family: var(--display); font-weight: 600; letter-spacing: -0.02em; }
+[data-design="sade"] .cd-hero, [data-design="sade"] .cd-list > * { border-radius: 14px; }
+[data-design="sade"] .memo { border-radius: 14px; }
+[data-design="sade"] .home-tasks li { padding: 11px 2px; }
+[data-design="sade"] .ht-text span { font-size: 17px; letter-spacing: -0.022em; }
+[data-design="sade"] .home-task-add { border-radius: 980px; border-style: solid; border-color: var(--line); background: var(--surface-2); }
+[data-design="sade"] .mm-d.today { background: #0066cc; font-weight: 600; }
+[data-design="sade"] .mm-d.sel { background: var(--surface-3); }
+[data-design="sade"] .mm-d i { background: var(--muted); }
+
+/* Ayarlar'daki tema kartının küçük önizlemesi */
+.sade-thumb { position: relative; height: 74px; background: #f5f5f7; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 6px; padding: 10px; }
+.sade-thumb i { grid-column: 1 / -1; height: 8px; width: 55%; border-radius: 4px; background: #1d1d1f; }
+.sade-thumb b { border-radius: 6px; background: #fff; border: 1px solid rgba(0, 0, 0, .08); }
+.sade-thumb em { position: absolute; right: 12px; bottom: 12px; width: 26px; height: 10px; border-radius: 6px; background: #0066cc; }
+@media (prefers-color-scheme: dark) { :root[data-design="sade"]:not([data-theme="light"]) .next-card:not(.empty) { background: #2c2c2e; } }
+:root[data-design="sade"][data-theme="dark"] .next-card:not(.empty) { background: #2c2c2e; }

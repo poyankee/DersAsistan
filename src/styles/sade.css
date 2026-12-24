@@ -162,3 +162,81 @@
 .sade-thumb em { position: absolute; right: 12px; bottom: 12px; width: 26px; height: 10px; border-radius: 6px; background: #0066cc; }
 @media (prefers-color-scheme: dark) { :root[data-design="sade"]:not([data-theme="light"]) .next-card:not(.empty) { background: #2c2c2e; } }
 :root[data-design="sade"][data-theme="dark"] .next-card:not(.empty) { background: #2c2c2e; }
+
+/* ---- Bugün: A düzeni (gün şeridi + liste satırları) ---- */
+[data-design="sade"] .wave { display: none; }
+[data-design="sade"] .day-quote { font-size: 15px; color: var(--muted); }
+[data-design="sade"] .home-week { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+[data-design="sade"] .hw-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; min-height: 32px; }
+[data-design="sade"] .hw-top b { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+.week-strip { display: flex; align-items: center; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px 4px; }
+.week-strip > .icon-btn { flex: none; color: var(--primary); }
+.wk-days { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.wk-day { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0; color: var(--text); font: inherit; cursor: pointer; }
+.wk-day span { font-size: 11px; font-weight: 600; color: var(--muted); }
+.wk-day b { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 400; font-variant-numeric: tabular-nums; transition: background .15s, transform .15s; }
+.wk-day:active b { transform: scale(.92); }
+.wk-day.today b { color: var(--primary); font-weight: 600; }
+.wk-day.sel b { background: var(--primary); color: #fff; font-weight: 600; }
+.wk-day i { width: 4px; height: 4px; border-radius: 50%; }
+.wk-day i.on { background: var(--line-strong); }
+.wk-day.sel i.on { background: var(--primary); }
+
+/* Dersler: kart sırası yerine düz liste satırları (renk çizgisi + saat + ad) */
+[data-design="sade"] .timeline { flex-direction: column; gap: 0; overflow: visible; padding: 0; border: 1px solid var(--line); border-radius: 14px; }
+[data-design="sade"] .timeline::after, [data-design="sade"] .tl-dot { display: none; }
+[data-design="sade"] .tl-item { max-width: none; flex: none; width: 100%; align-items: stretch; gap: 0; }
+[data-design="sade"] .tl-item + .tl-item { border-top: 1px solid var(--line); }
+[data-design="sade"] .tl-card { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 1px; align-items: center; text-align: left; padding: 12px 14px 12px 16px; border-radius: 0; background: none; box-shadow: inset 4px 0 0 var(--ev); position: relative; }
+[data-design="sade"] .tl-item:first-child .tl-card { border-radius: 13px 13px 0 0; }
+[data-design="sade"] .tl-item:last-child .tl-card { border-radius: 0 0 13px 13px; }
+[data-design="sade"] .tl-item:only-child .tl-card { border-radius: 13px; }
+[data-design="sade"] .tl-card > svg { grid-column: 1; grid-row: 1 / span 3; color: var(--ev); }
+[data-design="sade"] .tl-card > b, [data-design="sade"] .tl-card > small, [data-design="sade"] .tl-card > .tl-topic { grid-column: 2; max-width: none; }
+[data-design="sade"] .tl-card > small { font-size: 14px; color: var(--muted); }
+[data-design="sade"] .tl-topic { font-style: normal; font-size: 14px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-design="sade"] .tl-badge { position: static; grid-column: 3; grid-row: 1 / span 2; }
+[data-design="sade"] .tl-progress { grid-column: 2 / -1; margin-top: 6px; }
+[data-design="sade"] .tl-item.live .tl-card { background: var(--primary-soft); }
+[data-design="sade"] .tl-item:hover .tl-card { background: var(--surface-2); }
+
+/* ---- Telefon: düğmeler üstte, başlık altta; alt menü kenardan kenara (iPhone sekme çubuğu) ---- */
+@media (max-width: 720px) {
+  [data-design="sade"] .home-head { flex-direction: column-reverse; align-items: stretch; gap: 4px; }
+  [data-design="sade"] .home-head .head-actions { justify-content: flex-end; gap: 8px; }
+  [data-design="sade"] .home-head .round-btn, [data-design="sade"] .home-head .avatar-btn { width: 36px; height: 36px; }
+  [data-design="sade"] .home-hello h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; }
+  [data-design="sade"] .bottom-nav { left: 0; right: 0; bottom: 0; border-radius: 0; border: 0; border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--glass); }
+  [data-design="sade"] .bottom-nav button { font-size: 10px; font-weight: 500; }
+  [data-design="sade"] .bottom-nav .pill { padding: 2px 12px; }
+  [data-design="sade"] .fab { width: 56px; height: 56px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  [data-design="sade"] .page { padding-left: 16px; padding-right: 16px; }
+  [data-design="sade"] .hcard { padding: 18px 16px; }
+}
+
+/* ---- Tüm sayfalar: ortak Sade ayrıntıları ---- */
+[data-design="sade"] .avatar { background-image: none; box-shadow: none; border-radius: 50%; font-family: inherit; font-weight: 600; }
+[data-design="sade"] .avatar-btn { background: var(--text); color: var(--bg); font-weight: 600; box-shadow: none; }
+[data-design="sade"] .page-head h2 { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; }
+[data-design="sade"] .subnav button { background: var(--surface); border-color: var(--line); color: var(--text); font-weight: 500; }
+[data-design="sade"] .subnav button.active { background: var(--text); border-color: transparent; color: var(--bg); box-shadow: none; }
+[data-design="sade"] .card, [data-design="sade"] .todo-list, [data-design="sade"] .todo-add { box-shadow: none; }
+[data-design="sade"] .todo-add { border-width: 1px; border-radius: 14px; }
+[data-design="sade"] .todo-list { padding: 0; border-radius: 14px; }
+[data-design="sade"] .todo-list li { padding: 12px 16px; border-radius: 0; animation: none; }
+[data-design="sade"] .todo-list li:first-child { border-radius: 13px 13px 0 0; }
+[data-design="sade"] .todo-list li:last-child { border-radius: 0 0 13px 13px; }
+[data-design="sade"] .todo-section h4 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }
+[data-design="sade"] .cards .card { border-radius: 14px; }
+[data-design="sade"] .grade-tag { background: var(--primary-soft); color: var(--primary); }
+/* Takvim */
+[data-design="sade"] .cal-main { border-radius: 18px; box-shadow: none; }
+[data-design="sade"] .tg-dayhead.today { background: var(--primary); box-shadow: none; }
+[data-design="sade"] .tg-dayhead.today .dname, [data-design="sade"] .tg-dayhead.today .dmon { color: #fff; }
+[data-design="sade"] .tg-col.is-today { background: color-mix(in srgb, var(--primary) 4%, transparent); }
+[data-design="sade"] .cal-side .card { border-radius: 18px; }
+/* Tablolar (Raporlar) */
+[data-design="sade"] table th { font-weight: 600; color: var(--muted); }
+/* Pencereler */
+[data-design="sade"] .modal { border-radius: 18px; box-shadow: 0 20px 60px -20px rgba(0,0,0,.35); }
+[data-design="sade"] .modal-backdrop, [data-design="sade"] .overlay { backdrop-filter: blur(6px); }

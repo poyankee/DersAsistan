@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.27'
+export const APP_VERSION = '0.28'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -12,6 +12,14 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
 export const NATIVE_LEVEL = 4
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.28',
+    items: [
+      'Yeni "Sade" tasarım: sakin renkler, tek mavi vurgu, iPhone tarzı yazı tipi, düğmeler ve kartlar (tüm sayfalarda, açık ve koyu modda)',
+      'Ana sayfada haftanın günleri şeridi; dersler okunaklı liste hâlinde',
+      'Eski manzaralı temalar Ayarlar → Görünüm\'de seçilebilir; seçim telefon ve tablette aynı olur',
+    ],
+  },
   {
     version: '0.27',
     items: [

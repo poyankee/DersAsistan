@@ -606,12 +606,17 @@ test('erişilebilirlik: simge düğmelerinin adı var, kartlar klavyeyle açıl�
   assert.deepEqual(errors, [])
 })
 
-test('manzaralı temalar: varsayılan Gün batımı, Kış ve Gece seçilebilir; klasik tema yok', async (browser) => {
+test('temalar: varsayılan Sade; Gün batımı, Kış ve Gece seçilebilir; klasik tema yok', async (browser) => {
   const { page, errors, nav } = await open(browser)
   const scene = () => page.evaluate(() => document.documentElement.getAttribute('data-scene'))
-  assert.equal(await scene(), 'gunbatimi')
-  assert.equal(await page.locator('.home-scene svg').count(), 1)
+  const design = () => page.evaluate(() => document.documentElement.getAttribute('data-design'))
+  assert.equal(await design(), 'sade')
+  assert.equal(await page.locator('.home-scene svg').count(), 0)
+  assert.equal(await page.locator('.week-strip .wk-day').count(), 7)
   await nav('Ayarlar')
+  await page.locator('.scene-card', { hasText: 'Gün batımı' }).click()
+  assert.equal(await scene(), 'gunbatimi')
+  assert.equal(await design(), null)
   await page.locator('.scene-card', { hasText: 'Kış' }).click()
   assert.equal(await scene(), 'kis')
   assert.equal(await page.locator('.scene-card', { hasText: 'Klasik' }).count(), 0)

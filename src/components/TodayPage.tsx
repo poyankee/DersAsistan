@@ -17,6 +17,7 @@ import { AlertsBox, CountdownBox, FreeBox, PendingBox, WeekBox, quoteOfDay } fro
 import { happened } from '../lib/status'
 import { pendingLogs } from '../lib/lessonLog'
 import { useScene } from '../lib/useScene'
+import { sceneSetting } from '../lib/scenes'
 
 /** Saate göre selamlama: 05–12 günaydın, 12–18 iyi günler, 18–22 iyi akşamlar, 22–05 iyi geceler */
 export function greeting(min: number) {
@@ -33,6 +34,30 @@ function relative(mins: number) {
   return m ? `${h} sa ${m} dk` : `${h} saat`
 }
 
+
+const WEEK_DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
+
+/** Sade tema: haftanın günleri şeridi (dokununca o güne geçer; oklar bir gün ileri/geri gider) */
+function WeekStrip({ day, today, onPick, hasLesson }: { day: string; today: string; onPick: (d: string) => void; hasLesson: (d: string) => boolean }) {
+  const wd = (new Date(day + 'T12:00:00').getDay() + 6) % 7
+  const start = addDays(day, -wd)
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
+  return (
+    <div className="week-strip">
+      <button className="icon-btn" onClick={() => onPick(addDays(day, -1))} aria-label="Önceki gün"><ChevronLeft size={20} /></button>
+      <div className="wk-days">
+        {days.map((x, i) => (
+          <button key={x} className={'wk-day' + (x === day ? ' sel' : '') + (x === today ? ' today' : '')} onClick={() => onPick(x)} aria-pressed={x === day} aria-label={formatLong(x)}>
+            <span>{WEEK_DAYS[i]}</span>
+            <b>{Number(x.slice(8))}</b>
+            <i className={hasLesson(x) ? 'on' : ''} />
+          </button>
+        ))}
+      </div>
+      <button className="icon-btn" onClick={() => onPick(addDays(day, 1))} aria-label="Sonraki gün"><ChevronRight size={20} /></button>
+    </div>
+  )
+}
 
 /** Ana sayfa: selamlama, günün dersleri, sıradaki ders, hızlı işlemler, görevler, haftalık bakış, takvim, notlar, yaklaşanlar */
 export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, onSearch, openTask, goBills, goTasks, onNewEvent, onNewTask, goReports, reminderCount, onReminders, onOpenExam, onAddExam }: {
@@ -69,6 +94,7 @@ export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, o
   const now = toMinutes(nowHM())
   const { text, Icon } = greeting(now)
   const name = data.settings.userName?.trim()
+  const sade = sceneSetting(data.settings.scene) === 'sade'
 
   const active = useMemo(
     () => data.events.filter((e) => !isOff(e)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)),
@@ -224,6 +250,15 @@ export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, o
         <p className="day-quote">“{quoteOfDay(today)}”</p>
       </div>
 
+      {sade ? (
+        <div className="home-week">
+          <div className="hw-top">
+            <b>{formatLong(day)}</b>
+            {day !== today && <button className="btn small" onClick={() => setDay(today)}>Bugüne dön</button>}
+          </div>
+          <WeekStrip day={day} today={today} onPick={setDay} hasLesson={(x) => data.events.some((e) => e.date === x && !isOff(e))} />
+        </div>
+      ) : (
       <div className="home-date">
         <CalendarDays size={22} />
         <b>{formatLong(day)}</b>
@@ -232,6 +267,7 @@ export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, o
         <button className={'btn small' + (day === today ? ' ghost' : '')} onClick={() => setDay(today)}>Bugün</button>
         <button className="icon-btn" onClick={() => setDay(addDays(day, 1))} aria-label="Sonraki gün"><ChevronRight size={20} /></button>
       </div>
+      )}
 
       <div className="home-grid">
         {homeOrder(data.settings).map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}

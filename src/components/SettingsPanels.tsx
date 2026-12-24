@@ -1,6 +1,6 @@
 /* Ayarlar sayfasının bölümleri */
 import Landscape from './Landscape'
-import { SCENES, activeScene } from '../lib/scenes'
+import { SCENES, activeScene, sceneSetting } from '../lib/scenes'
 import { useState } from 'react'
 import DateInput from './DateInput'
 import { Bell, BookOpen, Bug, KeyRound, Sparkles, Palette, RotateCcw, ShieldCheck, Trash2, ChevronDown, ChevronUp, LayoutList } from 'lucide-react'
@@ -67,7 +67,7 @@ export function AppearancePanel() {
   const data = useData()
   const theme = data.settings.theme ?? 'system'
   const scale = data.settings.fontScale ?? 1
-  const sceneSet = !data.settings.scene || data.settings.scene === 'klasik' ? 'gunbatimi' : data.settings.scene
+  const sceneSet = sceneSetting(data.settings.scene)
   return (
     <section className="panel">
       <h3 className="row-title"><Palette size={18} /> Görünüm</h3>

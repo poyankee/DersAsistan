@@ -16,7 +16,7 @@ import type { CalEvent, Exam, Task } from './lib/types'
 import { getData, isReady, takeLoadNotice, undoLast, useData } from './lib/store'
 import { accentOf, applyAccent } from './lib/accent'
 import { useScene } from './lib/useScene'
-import { SADE_ACCENT } from './lib/scenes'
+import { SADE_ACCENT, sceneSetting } from './lib/scenes'
 import Landscape from './components/Landscape'
 import SearchModal from './components/SearchModal'
 import LockScreen from './components/LockScreen'
@@ -144,7 +144,7 @@ export default function App() {
     // Manzaralı temada ana renk temadan gelir
     if (scene) root.setAttribute('data-scene', scene.id)
     else root.removeAttribute('data-scene')
-    const sade = data.settings.scene === 'sade'
+    const sade = sceneSetting(data.settings.scene) === 'sade'
     if (sade) root.setAttribute('data-design', 'sade')
     else root.removeAttribute('data-design')
     applyAccent(scene ?? (sade ? SADE_ACCENT : data.settings.accent))

@@ -39,10 +39,16 @@ export function seasonScene(month: number): SceneId {
 }
 
 /** Ayara göre etkin manzara (klasik görünümde yok) */
-export function activeScene(setting: SceneSetting | undefined, today: string): SceneDef | null {
+/** Kayıtlı tema ayarını yorumlar: seçim yapılmamışsa Sade (0.28'den beri varsayılan); eski "Klasik renkli" Gün batımı olur */
+export function sceneSetting(setting: SceneSetting | undefined): Exclude<SceneSetting, 'klasik'> {
+  if (!setting) return 'sade'
+  return setting === 'klasik' ? 'gunbatimi' : setting
+}
+
+export function activeScene(raw: SceneSetting | undefined, today: string): SceneDef | null {
+  const setting = sceneSetting(raw)
   if (setting === 'sade') return null
   // "Klasik renkli" tema kaldırıldı; eski ayar Gün batımı olarak açılır
-  const s = !setting || setting === 'klasik' ? 'gunbatimi' : setting
-  const id = s === 'otomatik' ? seasonScene(Number(today.slice(5, 7))) : s
+  const id = setting === 'otomatik' ? seasonScene(Number(today.slice(5, 7))) : setting
   return SCENES.find((x) => x.id === id) ?? SCENES[0]
 }

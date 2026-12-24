@@ -7,13 +7,13 @@
   var root = document.getElementById('splash')
   if (!root) return
   try {
-    var p = { scene: 'gunbatimi', h: 25, dark: false }
+    var p = { scene: 'sade', h: 210, dark: false }
     try {
       var saved = JSON.parse(localStorage.getItem('da-splash') || 'null')
       if (saved) for (var k in saved) p[k] = saved[k]
     } catch {}
     if (p.dark === 'auto') p.dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
-    var scene = p.scene || 'gunbatimi'
+    var scene = p.scene || 'sade'
     var night = scene === 'gece' || p.dark
     // Sade tema: manzara yok; düz zemin ve logo (index.html'deki hâli)
     if (scene === 'sade') {

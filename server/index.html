@@ -5,5 +5,6 @@
 <p id="d">Denetleniyor…</p>
 <p>Uygulamada <b>Ayarlar → Hesap ve eşitleme</b> bölümünden giriş yapın.</p>
 <script>
+if(/^app\./i.test(location.hostname)){document.body.innerHTML='<h1>Yanlış klasöre yüklenmiş</h1><p>Bu, hesap sunucusunun paketi (ders-sunucu.zip). Yalnızca <b>api</b> klasörüne yüklenmeli. <b>app</b> klasörüne iPhone paketi (ders-web.zip) yüklenir.</p>';throw 0}
 fetch('api.php?a=durum').then(r=>r.json()).then(j=>{document.getElementById('d').textContent=j.ok?('Sunucu çalışıyor ✓'+(j.https?'':' · UYARI: bağlantı şifresiz (HTTPS açın)')+(j.guncel===false?' · UYARI: PHP sürümü eski (8.3+ seçin)':'')+(j.setup?' · hesap kurulu':' · hesap henüz kurulmadı (kurulum kodu: veri klasöründeki KURULUM-KODU.txt)')):('Hata: '+j.error)}).catch(()=>{document.getElementById('d').textContent='api.php çalışmıyor. PHP etkin mi?'})
 </script></body></html>

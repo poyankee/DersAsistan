@@ -61,7 +61,7 @@ function unescapeText(s: string): string {
 }
 
 /** 20260115T093000Z · 20260115T093000 · 20260115 */
-export function parseDT(value: string, params = ''): DT | null {
+function parseDT(value: string, params = ''): DT | null {
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(value.trim())
   if (!m) return null
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]

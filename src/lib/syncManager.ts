@@ -1,5 +1,6 @@
+import { webLocked, wipeLocalData } from './webLock'
 import { getData, isReady, setData, subscribe } from './store'
-import { loadConfig, syncOnce, SyncError } from './sync'
+import { disconnect, loadConfig, syncOnce, SyncError } from './sync'
 import { isNative } from './native'
 import { showToast } from './toast'
 
@@ -63,6 +64,8 @@ export function syncNow(): Promise<void> {
     } catch (e) {
       const err = e as SyncError
       setStatus({ kind: 'error', message: err.message || 'Eşitlenemedi', last: lastOk, auth: err.status === 401 })
+      // Web'de oturum kapatıldıysa (ör. cihaz başka cihazdan çıkarıldı) bu cihazdaki veriler silinir ve giriş ekranına dönülür
+      if (err.status === 401 && webLocked()) void disconnect().catch(() => undefined).then(wipeLocalData).then(() => location.reload())
     }
   })().finally(() => {
     running = null

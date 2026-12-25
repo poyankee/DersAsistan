@@ -155,7 +155,7 @@ export async function open(data: string, raw: string, key: string): Promise<stri
 // Sunucu ile konuşma
 
 /** Yerel ağ / test adresleri dışında yalnızca HTTPS kabul edilir */
-export function isLocalHost(host: string) {
+function isLocalHost(host: string) {
   return /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
 }
 
@@ -232,7 +232,7 @@ export interface SyncConfig {
   /** Veri anahtarı (cihazda kalır) */
   encKey: string
   device: string
-  /** Sunucu sahibi (davet kodu oluşturabilir) */
+  /** Sunucu sahibi (eski sürümlerden kalan alan) */
   admin?: boolean
 }
 
@@ -302,7 +302,7 @@ export function newRecoveryKey(): string {
   const s = Array.from(bytes, (b) => RK_ALPHABET[b & 31]).join('')
   return s.match(/.{4}/g)!.join('-')
 }
-export const normRecoveryKey = (k: string) => k.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/I/g, '1')
+const normRecoveryKey = (k: string) => k.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/I/g, '1')
 export const isRecoveryKey = (k: string) => {
   const n = normRecoveryKey(k)
   return n.length === 24 && [...n].every((c) => RK_ALPHABET.includes(c))
@@ -369,7 +369,7 @@ async function preLogin(server: string, user: string) {
 }
 
 /**
- * Yeni hesap: ilk hesap kurulum koduyla, sonrakiler davet koduyla açılır.
+ * Yeni hesap: sunucu kişiye özeldir; tek hesap, hostingdeki kurulum koduyla açılır.
  * Dönen kurtarma anahtarı kullanıcıya bir kez gösterilir; sunucuda saklanmaz.
  */
 export async function createAccount(serverInput: string, user: string, password: string, device: string, code: string): Promise<{ cfg: SyncConfig; recoveryKey: string }> {
@@ -435,11 +435,6 @@ export async function renewRecoveryKey(cfg: SyncConfig, current: string): Promis
   const rec = await recoveryFields(rk, cfg.user, cfg.encKey, salt)
   await call(cfg.server, 'kurtarma-yenile', { current: auth, ...rec }, cfg.token)
   return rk
-}
-
-/** Sunucu sahibi: başka bir kişi için tek kullanımlık davet kodu (7 gün) */
-export async function createInvite(cfg: SyncConfig): Promise<{ code: string; expires: number }> {
-  return call<{ code: string; expires: number }>(cfg.server, 'davet', {}, cfg.token)
 }
 
 /** Sunucuda kayıt var mı (ikinci cihaz bağlanırken seçim için) */
@@ -633,6 +628,3 @@ export async function syncOnce(getData: () => AppData, setData: (fn: (d: AppData
   return { sent: out.length, received: apply.size, conflicts }
 }
 
-export async function lastSyncTime(): Promise<number | undefined> {
-  return (await loadMeta()).lastSync
-}

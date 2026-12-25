@@ -8,7 +8,7 @@ import { uid } from './util'
  * Not: Ekler yedek dosyasına dahil değildir.
  */
 
-export const MAX_ATTACHMENT = 15 * 1024 * 1024
+const MAX_ATTACHMENT = 15 * 1024 * 1024
 const DIR = 'ekler'
 const DB = 'ders-asistan-ekler'
 
@@ -84,7 +84,7 @@ export async function readAttachment(a: Attachment): Promise<Blob> {
   return b
 }
 
-export async function removeAttachment(id: string) {
+async function removeAttachment(id: string) {
   try {
     if (isNative) {
       const { Filesystem, Directory } = await import('@capacitor/filesystem')

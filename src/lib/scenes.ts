@@ -31,7 +31,7 @@ export const SCENES: SceneDef[] = [
 ]
 
 /** Mevsime göre: kış → Kış, ilkbahar → Çayır, yaz → Orman, sonbahar → Sonbahar */
-export function seasonScene(month: number): SceneId {
+function seasonScene(month: number): SceneId {
   if (month === 12 || month <= 2) return 'kis'
   if (month <= 5) return 'cayir'
   if (month <= 8) return 'orman'

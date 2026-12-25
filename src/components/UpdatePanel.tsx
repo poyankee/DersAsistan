@@ -5,7 +5,7 @@ import { APP_VERSION, BUILD } from '../lib/version'
 import { setData, useData } from '../lib/store'
 import { isNative } from '../lib/native'
 
-export function useUpdateState() {
+function useUpdateState() {
   return useSyncExternalStore(onUpdateState, updateState)
 }
 

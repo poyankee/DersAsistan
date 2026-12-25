@@ -284,10 +284,12 @@ test('iki cihaz kendi sunucu üzerinden eşitlenir (şifreli)', async (browser) 
     await d.nav('Ayarlar')
     await d.page.locator('.sn-item', { hasText: 'Hesap ve eşitleme' }).click()
     const panel = d.page.locator('.panel', { has: d.page.locator('h3', { hasText: 'eşitleme (telefon' }) })
-    if (newAccount) await panel.getByRole('tab', { name: 'Hesap oluştur' }).click()
     const other = panel.getByRole('button', { name: 'Başka bir sunucu kullan' })
     if (await other.count()) await other.click()
     await panel.locator('.field', { hasText: 'Sunucu adresi' }).locator('input').fill(srv)
+    // "Hesap oluştur" yalnızca hesabı olmayan (yeni kurulan) sunucuda görünür; kurulu sunucuda yoktur
+    if (newAccount) await panel.getByRole('tab', { name: 'Hesap oluştur' }).click()
+    else { await d.page.waitForTimeout(1500); assert.equal(await panel.getByRole('tab', { name: 'Hesap oluştur' }).count(), 0) }
     await panel.locator('.field', { hasText: 'Kullanıcı adı' }).locator('input').fill('ogretmen')
     await panel.locator('.field', { hasText: 'Bu cihazın adı' }).locator('input').fill(name)
     const pw = panel.locator('input[type=password]')
@@ -603,6 +605,19 @@ test('erişilebilirlik: simge düğmelerinin adı var, kartlar klavyeyle açıl�
       els.filter((b) => b.offsetParent !== null && !(b.getAttribute('aria-label') || b.getAttribute('title') || b.textContent?.trim())).map((b) => b.outerHTML.slice(0, 80)))
     assert.deepEqual(unnamed, [], p)
   }
+  assert.deepEqual(errors, [])
+})
+
+test('web kilidi: giriş yapılmadan uygulama açılmaz, yalnızca giriş ekranı görünür', async (browser) => {
+  const { page, errors } = await open(browser)
+  await page.evaluate(() => localStorage.setItem('da-kilit-dene', '1'))
+  await page.reload()
+  await page.waitForSelector('.account-gate')
+  assert.equal(await page.locator('.side-nav, .bottom-nav, .home-grid').count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'Giriş yap', exact: true }).count() > 0, true)
+  await page.evaluate(() => localStorage.removeItem('da-kilit-dene'))
+  await page.reload()
+  await page.waitForSelector('.side-nav')
   assert.deepEqual(errors, [])
 })
 

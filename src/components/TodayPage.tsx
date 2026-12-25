@@ -20,7 +20,7 @@ import { useScene } from '../lib/useScene'
 import { sceneSetting } from '../lib/scenes'
 
 /** Saate göre selamlama: 05–12 günaydın, 12–18 iyi günler, 18–22 iyi akşamlar, 22–05 iyi geceler */
-export function greeting(min: number) {
+function greeting(min: number) {
   if (min >= 5 * 60 && min < 12 * 60) return { text: 'Günaydın', Icon: Sunrise }
   if (min >= 12 * 60 && min < 18 * 60) return { text: 'İyi günler', Icon: Sun }
   if (min >= 18 * 60 && min < 22 * 60) return { text: 'İyi akşamlar', Icon: Moon }

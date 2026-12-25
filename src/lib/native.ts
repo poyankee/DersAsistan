@@ -130,7 +130,7 @@ export function waLink(phone: string, text?: string) {
 export type AppAction = { type: 'new-lesson' | 'payment' | 'today' | 'task' | 'tasks' | 'bills' | 'wrap' | 'student' | 'event' | 'book'; id?: string }
 
 /** dersasistani://yeni-ders gibi bağlantıları eyleme çevirir */
-export function parseActionUrl(url: string): AppAction | null {
+function parseActionUrl(url: string): AppAction | null {
   const m = url.match(/^dersasistani:\/\/([a-z-]+)(?:\/([^?#]+))?/i)
   if (!m) return null
   const map: Record<string, AppAction['type']> = { 'yeni-ders': 'new-lesson', odeme: 'payment', bugun: 'today', gorev: 'task', gorevler: 'tasks', odemelerim: 'bills', ders: 'wrap', ogrenci: 'student', defter: 'book' }

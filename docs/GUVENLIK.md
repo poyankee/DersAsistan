@@ -32,11 +32,12 @@ Saldırgan olarak şunlar düşünüldü:
   (parola, şifre, qwerty, takım adları, 123456… ve bunların sayı eklenmiş hâlleri) reddedilir.
 
 ### Hesaplar
-- **İlk hesap (sunucu sahibi)** yalnızca hosting panelinden görülebilen `KURULUM-KODU.txt` dosyasındaki 12 karakterlik
-  kodla açılır. Hesap açılınca dosya silinir.
-- **Sonraki hesaplar** yalnızca sunucu sahibinin uygulamadan oluşturduğu **tek kullanımlık, 7 gün geçerli davet kodlarıyla**
-  açılır. Davet kodları sunucuda yalnızca SHA-256 özeti olarak durur; aynı anda en fazla 10 kullanılmamış kod olabilir.
-- Her hesabın verisi kendi anahtarıyla şifrelidir; hesaplar birbirinin kayıtlarını ne okuyabilir ne görebilir.
+- **Sunucu kişiye özeldir (tek hesap).** Hesap yalnızca hosting panelinden görülebilen `KURULUM-KODU.txt` dosyasındaki
+  12 karakterlik kodla açılır. Hesap açılınca dosya silinir ve **yeni hesap açmak tamamen kapanır** (davet sistemi yok;
+  aynı anda gelen iki kayıt isteğinden yalnızca biri geçer).
+- **Web / iPhone sürümü kilitlidir:** hesapla giriş yapılmadan hiçbir ekran açılmaz. Çıkış yapılınca ya da oturum başka
+  cihazdan kapatılınca o cihazdaki tüm veriler silinir.
+- Telefon ve tablet aynı hesabı kullanır; her cihazın ayrı oturumu vardır ve Ayarlar → Hesap ve eşitleme'den kapatılabilir.
 - Hassas işlemler (parola değiştirme, yeni kurtarma anahtarı) oturum açıkken bile **mevcut parolayı yeniden ister**.
 
 ### Sunucu
@@ -133,7 +134,7 @@ En önemli önlem yine de **PHP'nin güncel tutulmasıdır**: hosting panelinden
 
 Her derlemede otomatik çalışır:
 
-- `server/guvenlik.test.ts` — gerçek PHP sunucusuna 22 senaryo: davetsiz hesap açma, davet kodunu tekrar kullanma, başka hesabın verisini okuma, yanlış kurtarma anahtarı, parolasız parola değiştirme, JSON dışı (form/multipart) istek, uygulama ↔ sunucu hesap akışı (kayıt → giriş → parola değiştirme → kurtarma; sunucu dosyasında anahtar/parola bulunmadığı denetlenir), kurulumu kodsuz/yanlış kodla ele geçirme,
+- `server/guvenlik.test.ts` — gerçek PHP sunucusuna 22 senaryo: ikinci hesap açma (tek kullanıcılık), kaldırılan davet ucunun kapalı olması, yanlış kurtarma anahtarı, parolasız parola değiştirme, JSON dışı (form/multipart) istek, uygulama ↔ sunucu hesap akışı (kayıt → giriş → parola değiştirme → kurtarma; sunucu dosyasında anahtar/parola bulunmadığı denetlenir), kurulumu kodsuz/yanlış kodla ele geçirme,
   kurulum kodu ve parola kaba kuvveti, oturumsuz/sahte oturumla erişim, SQL enjeksiyonu, şifresiz veri gönderme,
   aşırı büyük istek, ileri saatli kayıt kilitleme, kullanıcı adı tespiti, kaybolan cihazı kaldırma, CORS, güvenlik başlıkları,
   iki adımlı doğrulama (kodsuz/yanlış/eski/tekrar kullanılan kod, kurtarma anahtarıyla kapatma), eski veritabanının güncellenmesi.

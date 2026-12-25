@@ -10,7 +10,7 @@ export interface Accent {
   h2: number
 }
 
-export const ACCENTS: Accent[] = [
+const ACCENTS: Accent[] = [
   { id: 'mor', name: 'Mor', h: 252, s: 85, l: 60, h2: 292 },
   { id: 'mavi', name: 'Mavi', h: 217, s: 90, l: 54, h2: 255 },
   { id: 'turkuaz', name: 'Turkuaz', h: 187, s: 85, l: 38, h2: 217 },

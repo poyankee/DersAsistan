@@ -134,7 +134,7 @@ export default function BillsPanel({ kind = 'gider' }: { kind?: Kind }) {
 }
 
 /** Bu ay giren / çıkan / kalan */
-export function FlowCard({ month }: { month: string }) {
+function FlowCard({ month }: { month: string }) {
   const data = useData()
   const cur = data.settings.currency
   const f = cashFlow(data, month)

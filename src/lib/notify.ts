@@ -8,7 +8,7 @@ import { isNative } from './native'
 import { money } from './util'
 import { billsForMonth } from './bills'
 
-export const DEFAULT_NOTIFY: NotifySettings = { enabled: false, before: 15, after: true, payments: true, tasks: true, exams: true, billDays: 1, morning: '07:30' }
+const DEFAULT_NOTIFY: NotifySettings = { enabled: false, before: 15, after: true, payments: true, tasks: true, exams: true, billDays: 1, morning: '07:30' }
 
 export function notifySettings(d: AppData): NotifySettings {
   return { ...DEFAULT_NOTIFY, ...(d.settings.notify ?? {}) }
@@ -104,7 +104,7 @@ export function planNotifications(d: AppData, now = new Date()): Planned[] {
 }
 
 /** Bir günün sabah özeti; söylenecek bir şey yoksa null */
-export function morningSummary(d: AppData, day: string): { title: string; body: string } | null {
+function morningSummary(d: AppData, day: string): { title: string; body: string } | null {
   const lessons = d.events.filter((e) => e.date === day && e.kind !== 'diger' && !isOff(e)).sort((a, b) => a.start.localeCompare(b.start))
   const personal = d.events.filter((e) => e.date === day && e.kind === 'diger' && !isOff(e))
   const tasks = d.tasks.filter((t) => !t.done && t.due === day)

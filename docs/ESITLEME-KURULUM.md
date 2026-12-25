@@ -78,11 +78,10 @@ Güncellemeler dijital olarak imzalı olduğundan, FTP hesabı ya da hosting ele
 6. Uygulamada güncellemelerin geldiği görülünce GitHub'da depo → **Settings → General → Danger Zone →
    Change visibility → Private**.
 
-## Başka kişilere hesap açmak (isteğe bağlı)
+## Kişiye özel sunucu
 
-Sunucu sahibi hesabıyla **Ayarlar → Hesap ve eşitleme → Davet kodu oluştur**. Kod tek kullanımlıktır ve 7 gün geçerlidir.
-Davet edilen kişi kendi uygulamasında **Hesap oluştur** ekranında bu kodu girer. Her hesabın verisi kendi parolasıyla
-şifrelenir: kimse başkasının verisini göremez. Davet kodu olmadan kimse hesap açamaz.
+Sunucuda yalnızca **bir hesap** açılabilir (sizin hesabınız). Hesap açıldıktan sonra "Hesap oluştur" seçeneği uygulamadan
+kalkar ve sunucu yeni hesap isteklerini reddeder. Telefon ve tablet aynı hesapla giriş yapar.
 
 ## Parola ve kurtarma anahtarı
 
@@ -126,7 +125,8 @@ Ayrıntılı inceleme ve test sonuçları: [GUVENLIK.md](GUVENLIK.md).
 | Sayfa "500 Internal Server Error" veriyor | Hosting `.htaccess` içindeki PHP ayarlarına izin vermiyor olabilir: `.htaccess`'te `<IfModule mod_php.c>` ve `<IfModule lsapi_module>` bloklarını silin (aynı ayarlar `.user.ini`'de de var). |
 | "Oturum açılmamış" / "Oturum geçersiz" | `.htaccess` dosyasının yüklendiğinden emin olun, sonra çıkış yapıp yeniden girin. Parola başka cihazda değiştirildiyse yeni parolayla girin. |
 | "Kurulum kodu yanlış" | Veri klasöründeki `KURULUM-KODU.txt` dosyasındaki 12 karakterlik kodu girin. |
-| "Davet kodu geçersiz" | Kod kullanılmış ya da 7 gün geçmiş olabilir; sunucu sahibinden yenisini isteyin. |
+| "Bu sunucu kişiye özeldir; yeni hesap açılamaz" | Sunucuda hesabınız zaten var: **Giriş yap**'ı kullanın. |
+| `api.poyrazdogan.com` açılınca uygulama ya da "Yanlış klasöre yüklenmiş" görünüyor | iPhone paketi (ders-web.zip) api klasörüne açılmış. api klasörüne `ders-sunucu.zip`'i yükleyip çıkartın (üzerine yazılsın). |
 | "Çok fazla hatalı deneme" | Güvenlik için 15 dakika bekleyin. |
 
 ---

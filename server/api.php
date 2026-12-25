@@ -10,8 +10,8 @@
  * hiç gitmez; giriş için onlardan ayrıca türetilen doğrulama değerleri gönderilir ve burada bcrypt ile saklanır.
  * Sunucuyu ya da hosting hesabını ele geçiren biri kayıtların içeriğini okuyamaz.
  *
- * Hesap açma: ilk hesap (yönetici) veri klasöründeki KURULUM-KODU.txt dosyasındaki kodla, sonraki hesaplar
- * yöneticinin uygulamadan oluşturduğu tek kullanımlık davet kodlarıyla açılır.
+ * Tek kullanıcılık: sunucuda yalnızca bir hesap açılabilir. O hesap veri klasöründeki KURULUM-KODU.txt dosyasındaki
+ * kodla (yalnızca hosting paneline erişebilen kişi görür) açılır; hesap açıldıktan sonra yeni hesap açmak tamamen kapanır.
  */
 
 declare(strict_types=1);
@@ -27,7 +27,6 @@ const FAIL_MAX_IP = 10;                   // 15 dk'da bir IP'den en fazla hatal�
 const FAIL_MAX_USER = 20;                 // 15 dk'da bir hesaba en fazla hatalı deneme (IP değiştirerek denemeye karşı)
 const FAIL_MAX_ALL = 100;                 // 15 dk'da toplam en fazla hatalı deneme
 const TOKEN_IDLE_DAYS = 180;              // 180 gün kullanılmayan oturum kapanır
-const INVITE_DAYS = 7;                    // davet kodu geçerlilik süresi
 const CLOCK_SKEW_MS = 120000;             // cihaz saati en fazla 2 dk ileride kabul edilir
 const MIN_PHP = 80300;                    // bundan eski PHP'de uygulama "sunucu güncel değil" uyarısı gösterir
 const B64 = '/^[A-Za-z0-9+\/]+={0,2}$/';
@@ -192,7 +191,7 @@ function db(string $dir): PDO
         PRIMARY KEY (user_id, coll, id)
     )');
     $pdo->exec('CREATE INDEX IF NOT EXISTS records_rev ON records (user_id, rev)');
-    $pdo->exec('CREATE TABLE IF NOT EXISTS invites (hash TEXT PRIMARY KEY, created_by INTEGER NOT NULL, expires INTEGER NOT NULL)');
+    $pdo->exec('DROP TABLE IF EXISTS invites'); // eski sürümlerin davet kodları (artık kullanılmıyor)
     $pdo->exec('CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, name TEXT NOT NULL DEFAULT \'\', at INTEGER NOT NULL)');
     $pdo->exec('CREATE TABLE IF NOT EXISTS secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
     // Sonradan eklenen sütunlar (eski kurulumlar kendiliğinden güncellenir)
@@ -456,42 +455,35 @@ try {
             respond(200, ['ok' => true, 'app' => 'ders-asistani', 'api' => API_VERSION, 'setup' => $setup, 'https' => is_https(), 'guncel' => PHP_VERSION_ID >= MIN_PHP]);
         }
 
-        // Hesap açma: ilk hesap kurulum koduyla (yönetici), sonrakiler davet koduyla
+        // Hesap açma: yalnızca sunucuda hiç hesap yokken ve kurulum koduyla (tek kullanıcılık sunucu)
         case 'kayit': {
             $b = body();
             guard($pdo);
-            $code = norm_code($b['code'] ?? null);
-            $first = !has_account($pdo);
-            $inviteHash = null;
-            if ($first) {
-                $expected = setup_code($DATA_DIR);
-                if ($expected === '' || !hash_equals($expected, $code)) {
-                    record_fail($pdo);
-                    fail(403, 'Kurulum kodu yanlış. Kod, hosting panelindeki Dosya Yöneticisi\'nde veri klasöründeki KURULUM-KODU.txt dosyasındadır.');
-                }
-            } else {
-                $pdo->prepare('DELETE FROM invites WHERE expires < ?')->execute([time()]);
-                $inviteHash = hash('sha256', $code);
-                $q = $pdo->prepare('SELECT 1 FROM invites WHERE hash = ?');
-                $q->execute([$inviteHash]);
-                if ($code === '' || $q->fetchColumn() === false) {
-                    record_fail($pdo);
-                    fail(403, 'Davet kodu geçersiz ya da süresi dolmuş. Sunucu sahibinden yeni bir kod isteyin.');
-                }
+            if (has_account($pdo)) {
+                record_fail($pdo);
+                fail(403, 'Bu sunucu kişiye özeldir; yeni hesap açılamaz.');
+            }
+            $expected = setup_code($DATA_DIR);
+            if ($expected === '' || !hash_equals($expected, norm_code($b['code'] ?? null))) {
+                record_fail($pdo);
+                fail(403, 'Kurulum kodu yanlış. Kod, hosting panelindeki Dosya Yöneticisi\'nde veri klasöründeki KURULUM-KODU.txt dosyasındadır.');
             }
             $name = username($b['user'] ?? null);
             $k = key_fields($b);
             $r = ['auth' => str($b['rauth'] ?? null, 64, 'rauth', HEX64), 'wrap' => str($b['rwrap'] ?? null, 200, 'rwrap', B64)];
-            if (find_user($pdo, $name)) fail(409, 'Bu kullanıcı adı alınmış; başka bir ad seçin.');
             $pdo->beginTransaction();
             $pdo->prepare('INSERT INTO users (name, salt, kdf, auth, wrap, rauth, rwrap, admin, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-                ->execute([$name, $k['salt'], $k['kdf'], password_hash($k['auth'], PASSWORD_DEFAULT), $k['wrap'], password_hash($r['auth'], PASSWORD_DEFAULT), $r['wrap'], $first ? 1 : 0, time()]);
+                ->execute([$name, $k['salt'], $k['kdf'], password_hash($k['auth'], PASSWORD_DEFAULT), $k['wrap'], password_hash($r['auth'], PASSWORD_DEFAULT), $r['wrap'], 1, time()]);
             $id = (int)$pdo->lastInsertId();
-            if ($inviteHash) $pdo->prepare('DELETE FROM invites WHERE hash = ?')->execute([$inviteHash]);
+            // Aynı anda gelen iki istekten yalnızca biri hesap açabilir
+            if ((int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() !== 1) {
+                $pdo->rollBack();
+                fail(403, 'Bu sunucu kişiye özeldir; yeni hesap açılamaz.');
+            }
             $token = issue_token($pdo, $id, device_name($b['device'] ?? null));
             $pdo->commit();
-            if ($first) @unlink("$DATA_DIR/KURULUM-KODU.txt");
-            respond(200, ['ok' => true, 'token' => $token, 'admin' => $first]);
+            @unlink("$DATA_DIR/KURULUM-KODU.txt");
+            respond(200, ['ok' => true, 'token' => $token, 'admin' => true]);
         }
 
         // Anahtar türetmek için tuz bilgisi. Bilinmeyen kullanıcı adına da tutarlı sahte bir tuz döner,
@@ -634,19 +626,6 @@ try {
             }
             $pdo->prepare('UPDATE users SET totp = NULL, totp_pending = NULL WHERE id = ?')->execute([$me['user_id']]);
             respond(200, ['ok' => true]);
-        }
-
-        // Yönetici: tek kullanımlık davet kodu (7 gün geçerli). Kod sunucuda yalnızca özet olarak tutulur.
-        case 'davet': {
-            $me = auth_user($pdo);
-            if (!(int)$me['admin']) fail(403, 'Davet kodunu yalnızca sunucu sahibi oluşturabilir');
-            $pdo->prepare('DELETE FROM invites WHERE expires < ?')->execute([time()]);
-            $n = (int)$pdo->query('SELECT COUNT(*) FROM invites')->fetchColumn();
-            if ($n >= 10) fail(429, 'Kullanılmamış çok fazla davet kodu var; birkaç gün sonra tekrar deneyin.');
-            $code = random_code(12);
-            $expires = time() + INVITE_DAYS * 86400;
-            $pdo->prepare('INSERT INTO invites (hash, created_by, expires) VALUES (?, ?, ?)')->execute([hash('sha256', $code), $me['user_id'], $expires]);
-            respond(200, ['ok' => true, 'code' => implode('-', str_split($code, 4)), 'expires' => $expires]);
         }
 
         // Sunucudaki değişiklikleri al: since'ten sonraki kayıtlar

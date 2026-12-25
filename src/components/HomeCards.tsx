@@ -4,9 +4,9 @@ import { setData, useData } from '../lib/store'
 
 export type HomeCard = 'lessons' | 'next' | 'pending' | 'tasks' | 'week' | 'alerts' | 'quick' | 'free' | 'exams' | 'month' | 'memos' | 'upcoming'
 
-export const HOME_DEFAULT: HomeCard[] = ['lessons', 'next', 'exams', 'pending', 'tasks', 'week', 'alerts', 'quick', 'free', 'month', 'memos', 'upcoming']
+const HOME_DEFAULT: HomeCard[] = ['lessons', 'next', 'exams', 'pending', 'tasks', 'week', 'alerts', 'quick', 'free', 'month', 'memos', 'upcoming']
 
-export const HOME_LABEL: Record<HomeCard, string> = {
+const HOME_LABEL: Record<HomeCard, string> = {
   lessons: 'Bugünün Dersleri',
   next: 'Sıradaki Ders',
   pending: 'Ders Defteri (kayıt bekleyenler)',
@@ -22,7 +22,7 @@ export const HOME_LABEL: Record<HomeCard, string> = {
 }
 
 /** Varsayılanda gizli kartlar: ana sayfa sade kalsın (6 kart görünür), istenirse açılır */
-export const HOME_HIDDEN_DEFAULT: HomeCard[] = ['alerts', 'quick', 'free', 'month', 'memos', 'upcoming']
+const HOME_HIDDEN_DEFAULT: HomeCard[] = ['alerts', 'quick', 'free', 'month', 'memos', 'upcoming']
 
 /** Gizli kartlar: kullanıcı düzenlediyse onun seçimi (yeni düzen, v2), değilse varsayılan */
 export function homeHidden(s: Settings): Set<string> {

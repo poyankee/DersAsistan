@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
-import type { CalEvent, EventKind, LessonStatus } from '../lib/types'
+import type { CalEvent, EventKind } from '../lib/types'
 import { SUB_LABEL, deleteEvents, eventTitle, saveCategory, saveEvents, saveGroup, useData, savedToast } from '../lib/store'
 import { TR_DAYS, TR_DAYS_SHORT, addDays, formatDMY, fromMinutes, toMinutes, todayISO, weekdayIndex } from '../lib/date'
 import { PALETTE, uid } from '../lib/util'
@@ -11,13 +11,6 @@ import { showToast } from '../lib/toast'
 import Modal from './Modal'
 import TimePicker from './TimePicker'
 import DateInput from './DateInput'
-
-export const STATUS_LABEL: Record<LessonStatus, string> = {
-  planned: 'Planlandı',
-  done: 'Yapıldı',
-  cancelled: 'İptal',
-  postponed: 'Ertelendi',
-}
 
 const KIND_LABEL: Record<EventKind, string> = { ozel: 'Özel ders', kurum: 'Kurum dersi', diger: 'Kişisel' }
 const DURATIONS = [40, 60, 90, 120]

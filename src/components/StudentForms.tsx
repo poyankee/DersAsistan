@@ -289,7 +289,7 @@ export function BulkFeeModal({ onClose }: { onClose: () => void }) {
 }
 
 /** Sınıf seçimi: 1–12, Mezun, sınav hazırlıkları; listede yoksa "Diğer…" ile yazılır */
-export function GradeField({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
+function GradeField({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
   const custom = !!value && !GRADES.includes(value)
   const [other, setOther] = useState(custom)
   return (

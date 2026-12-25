@@ -41,3 +41,12 @@
 .intro-start .choice { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; }
 .intro-start .choice svg { grid-row: 1 / span 2; color: var(--primary); }
 .intro-start .choice small { grid-column: 2; }
+
+/* Web / iPhone giriş kapısı: hesapla giriş yapılmadan uygulama açılmaz */
+.account-gate { min-height: 100dvh; display: flex; align-items: flex-start; justify-content: center; padding: max(48px, env(safe-area-inset-top)) 16px 32px; background: var(--bg); }
+.gate-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px 22px; display: flex; flex-direction: column; gap: 12px; }
+.gate-card > img { align-self: center; border-radius: 14px; }
+.gate-card > h1 { text-align: center; font-size: 28px; margin: 0; letter-spacing: -0.02em; }
+.gate-card > p { text-align: center; margin: 0 0 6px; display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 14px; }
+.misplaced { max-width: 560px; margin: 60px auto; padding: 0 20px; font-family: system-ui, -apple-system, sans-serif; line-height: 1.5; }
+.misplaced h1 { color: #c62828; font-size: 24px; }

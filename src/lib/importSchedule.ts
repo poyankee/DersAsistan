@@ -52,7 +52,7 @@ function normalizeTr(s: string): string {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-export function slotKey(date: string, start: string, groupCode: string): string {
+function slotKey(date: string, start: string, groupCode: string): string {
   return `${date}|${start}|${groupCode.toUpperCase()}`
 }
 
@@ -80,7 +80,7 @@ export function parseDateCell(raw: string): string | null {
 const TIME_RANGE = /(\d{1,2})[:.](\d{2})\s*[-–—]\s*(\d{1,2})[:.](\d{2})/
 
 /** "478-H0811\n09:20-10:00" → { group, start, end } */
-export function parseLessonCell(raw: string): { groupCode: string; start: string; end: string } | null {
+function parseLessonCell(raw: string): { groupCode: string; start: string; end: string } | null {
   const m = raw.match(TIME_RANGE)
   if (!m) return null
   const groupCode = raw.replace(m[0], ' ').replace(/\s+/g, ' ').trim()
@@ -186,7 +186,7 @@ export async function rowsFromFile(file: File): Promise<string[][]> {
 }
 
 /** Aynı gün aynı sınıfın arka arkaya (en fazla 20 dk ara) gelen saatlerini tek blokta toplar */
-export function mergeSlots(slots: ImportedSlot[], maxGap = 20): SlotBlock[] {
+function mergeSlots(slots: ImportedSlot[], maxGap = 20): SlotBlock[] {
   const sorted = [...slots].sort((a, b) =>
     (a.date + a.groupCode + a.start).localeCompare(b.date + b.groupCode + b.start),
   )

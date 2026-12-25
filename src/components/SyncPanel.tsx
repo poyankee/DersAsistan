@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Check, Cloud, CloudOff, Copy, KeyRound, Laptop, LockKeyhole, RefreshCw, ShieldCheck, Smartphone, Tablet, UserPlus } from 'lucide-react'
+import { Check, Cloud, CloudOff, Copy, KeyRound, Laptop, LockKeyhole, RefreshCw, ShieldCheck, Smartphone, Tablet } from 'lucide-react'
 import {
-  DEFAULT_SERVER, accountInfo, changePassword, confirmTwoFactor, connect, createAccount, createInvite, disableTwoFactor, disconnect, isRecoveryKey, loadConfig, login,
+  DEFAULT_SERVER, accountInfo, changePassword, confirmTwoFactor, connect, createAccount, disableTwoFactor, disconnect, isRecoveryKey, loadConfig, login,
   normalizeServer, passwordProblem, recoverAccount, removeDevice, renewRecoveryKey, serverHasData, serverStatus, startTwoFactor, SyncError, type AccountInfo, type SyncConfig,
 } from '../lib/sync'
+import { webLocked, wipeLocalData } from '../lib/webLock'
 import { onSyncStatus, refreshSyncStatus, syncNow, syncStatus } from '../lib/syncManager'
 import { emptyData, getData, setData, useData } from '../lib/store'
 import Modal from './Modal'
@@ -64,7 +65,7 @@ function Connected({ cfg, onOff }: { cfg: SyncConfig; onOff: () => void }) {
   const status = useSyncExternalStore(onSyncStatus, syncStatus)
   const [info, setInfo] = useState<AccountInfo | null>(null)
   const devices = info?.devices
-  const [dialog, setDialog] = useState<'' | 'parola' | 'kurtarma' | 'davet' | 'iki-adim'>('')
+  const [dialog, setDialog] = useState<'' | 'parola' | 'kurtarma' | 'iki-adim'>('')
   const reload = () => accountInfo(cfg).then(setInfo).catch(() => setInfo(null))
   useEffect(() => {
     reload()
@@ -99,10 +100,16 @@ function Connected({ cfg, onOff }: { cfg: SyncConfig; onOff: () => void }) {
         <button className="btn small" disabled={status.kind === 'syncing'} onClick={() => syncNow()}><RefreshCw size={14} /> Şimdi eşitle</button>
         <button className="btn small ghost" onClick={() => setDialog('parola')}><LockKeyhole size={14} /> Parolayı değiştir</button>
         <button className="btn small ghost" onClick={() => setDialog('kurtarma')}><KeyRound size={14} /> Yeni kurtarma anahtarı</button>
-        {cfg.admin && <button className="btn small ghost" onClick={() => setDialog('davet')}><UserPlus size={14} /> Davet kodu oluştur</button>}
         <button
           className="btn small ghost"
           onClick={async () => {
+            if (webLocked()) {
+              if (!confirm('Hesaptan çıkılsın mı? Güvenlik için bu cihazdaki veriler silinir; sunucudaki verileriniz kalır, yeniden giriş yapınca geri gelir.')) return
+              await disconnect()
+              await wipeLocalData()
+              location.reload()
+              return
+            }
             if (!confirm('Bu cihazda hesaptan çıkılsın mı? Bu cihazdaki veriler silinmez; sunucudaki veriler de kalır.')) return
             await disconnect()
             refreshSyncStatus(false)
@@ -145,7 +152,6 @@ function Connected({ cfg, onOff }: { cfg: SyncConfig; onOff: () => void }) {
       )}
       {dialog === 'parola' && <PasswordDialog cfg={cfg} onClose={() => { setDialog(''); reload() }} />}
       {dialog === 'kurtarma' && <RenewRecoveryDialog cfg={cfg} onClose={() => setDialog('')} />}
-      {dialog === 'davet' && <InviteDialog cfg={cfg} onClose={() => setDialog('')} />}
       {dialog === 'iki-adim' && info && <TwoFactorDialog cfg={cfg} enabled={info.twoFactor} onClose={() => { setDialog(''); reload() }} />}
     </>
   )
@@ -303,30 +309,9 @@ function RenewRecoveryDialog({ cfg, onClose }: { cfg: SyncConfig; onClose: () =>
   )
 }
 
-function InviteDialog({ cfg, onClose }: { cfg: SyncConfig; onClose: () => void }) {
-  const [inv, setInv] = useState<{ code: string; expires: number } | null>(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    createInvite(cfg).then(setInv).catch((e) => setError((e as Error).message))
-  }, [cfg])
-  return (
-    <Modal title="Davet kodu" onClose={onClose}>
-      {error ? <div className="error small">{error}</div> : !inv ? <p className="muted">Oluşturuluyor…</p> : (
-        <>
-          <p>Bu sunucuda hesap açmasını istediğiniz kişiye verin. Kod <b>tek kullanımlıktır</b> ve {new Date(inv.expires * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} tarihine kadar geçerlidir.</p>
-          <div className="recovery-key">{inv.code}</div>
-          <button className="btn small" onClick={() => copy(inv.code)}><Copy size={14} /> Kopyala</button>
-          <p className="muted small">Her hesabın verisi kendi parolasıyla şifrelenir: siz başkasının verisini, başkası sizinkini göremez.</p>
-        </>
-      )}
-      <div className="modal-foot"><button className="btn primary" onClick={onClose}>Tamam</button></div>
-    </Modal>
-  )
-}
-
 type Mode = 'giris' | 'kayit' | 'kurtar'
 
-function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
+export function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
   const data = useData()
   const [mode, setMode] = useState<Mode>('giris')
   const [server, setServer] = useState(DEFAULT_SERVER)
@@ -336,6 +321,15 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
   const [password2, setPassword2] = useState('')
   const [rk, setRk] = useState('')
   const [device, setDevice] = useState(guessDevice)
+  // Sunucuda hesap yoksa (ilk kurulum) "Hesap oluştur" görünür; sunucu kişiye özel olduğundan sonra gizlenir
+  const [canCreate, setCanCreate] = useState(false)
+  useEffect(() => {
+    let live = true
+    const s = normalizeServer(server)
+    if (!s) return
+    const t = setTimeout(() => serverStatus(s).then((i) => live && setCanCreate(!i.setup)).catch(() => live && setCanCreate(false)), 400)
+    return () => { live = false; clearTimeout(t) }
+  }, [server])
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [code, setCode] = useState('')
@@ -372,7 +366,7 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
       if (prob) return setError(prob)
       if (password !== password2) return setError('Parolalar aynı değil.')
     }
-    if (mode === 'kayit' && code.replace(/[\s-]/g, '').length < 10) return setError('Davet ya da kurulum kodunu girin.')
+    if (mode === 'kayit' && code.replace(/[\s-]/g, '').length < 10) return setError('Kurulum kodunu girin.')
     if (mode === 'kurtar' && !isRecoveryKey(rk)) return setError('Kurtarma anahtarı 24 karakterdir (ör. ABCD-EFGH-…).')
     setBusy(mode === 'kayit' ? 'Hesap oluşturuluyor…' : mode === 'kurtar' ? 'Parola yenileniyor…' : 'Giriş yapılıyor…')
     try {
@@ -407,10 +401,12 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
       <p className="muted small" style={{ marginTop: 0 }}>
         Hesabınızla giriş yapınca telefon ve tablet aynı verileri kullanır. Veriler bu cihazda parolanızla şifrelenir; sunucu ve hosting firması içeriği göremez.
       </p>
-      <div className="seg small" role="tablist">
-        <button role="tab" className={mode === 'giris' ? 'active' : ''} onClick={() => { setMode('giris'); setError('') }}>Giriş yap</button>
-        <button role="tab" className={mode === 'kayit' ? 'active' : ''} onClick={() => { setMode('kayit'); setError('') }}>Hesap oluştur</button>
-      </div>
+      {(canCreate || mode === 'kayit') && (
+        <div className="seg small" role="tablist">
+          <button role="tab" className={mode === 'giris' ? 'active' : ''} onClick={() => { setMode('giris'); setError('') }}>Giriş yap</button>
+          <button role="tab" className={mode === 'kayit' ? 'active' : ''} onClick={() => { setMode('kayit'); setError('') }}>Hesap oluştur</button>
+        </div>
+      )}
       {customServer && (
         <label className="field"><span>Sunucu adresi</span>
           <input value={server} onChange={(e) => setServer(e.target.value)} placeholder="ör. api.alanadiniz.com" inputMode="url" autoCapitalize="none" autoCorrect="off" />
@@ -437,9 +433,9 @@ function ConnectForm({ onDone }: { onDone: (c: SyncConfig) => void }) {
       {mode === 'kayit' && (
         <>
           <label className="field">
-            <span>Davet / kurulum kodu</span>
+            <span>Kurulum kodu</span>
             <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ör. K7M2-QX9T-PA4H" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
-            <small className="muted">Sunucudaki ilk hesap için: hosting panelinde veri klasöründeki KURULUM-KODU.txt. Sonraki hesaplar için sunucu sahibinin verdiği davet kodu.</small>
+            <small className="muted">Hosting panelinde veri klasöründeki KURULUM-KODU.txt dosyasında. Bu sunucuda yalnızca bir hesap açılabilir; hesap açılınca kod geçersiz olur.</small>
           </label>
           <p className="muted small">En az 10 karakter. En güvenlisi birkaç kelimelik bir cümle (ör. "mavi kalem 3 sabah çay"). Hesap açılınca size bir <b>kurtarma anahtarı</b> verilir.</p>
         </>

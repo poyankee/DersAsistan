@@ -17,7 +17,7 @@ const SNAP_DIR = 'saglam-kopyalar'
 const BACKUP_DIR = 'DersAsistani'
 const LS_GOOD = 'ders-asistan-v1-saglam'
 const LS_BACKUP_INFO = 'ders-asistan-otomatik-yedek'
-export const WIDGET_KEY = 'widget-v1'
+const WIDGET_KEY = 'widget-v1'
 
 async function fs() {
   const m = await import('@capacitor/filesystem')
@@ -201,7 +201,7 @@ let lastWidgetAt = 0
 let widgetDirty: (() => string) | null = null
 
 /** Bekleyen widget özetini yazar ve widget'ları yeniler */
-export async function flushWidget() {
+async function flushWidget() {
   const w = widgetDirty
   if (!w) return
   widgetDirty = null

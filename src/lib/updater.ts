@@ -22,7 +22,7 @@ interface Source {
   file: (tag: string, file: string) => string
 }
 const GH = 'https://github.com/poyankee/DersAsistan/releases'
-export const SOURCES: Source[] = [
+const SOURCES: Source[] = [
   { manifest: `${SERVER_ORIGIN}/guncelleme/surum.json`, sig: `${SERVER_ORIGIN}/guncelleme/surum.sig`, file: (_tag, f) => `${SERVER_ORIGIN}/guncelleme/${f}` },
   { manifest: `${GH}/latest/download/surum.json`, sig: `${GH}/latest/download/surum.sig`, file: (tag, f) => `${GH}/download/${tag}/${f}` },
 ]

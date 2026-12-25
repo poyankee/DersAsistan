@@ -97,7 +97,7 @@ describe.skipIf(!hasPhp)('eşitleme sunucusu güvenliği', () => {
     const r = await post(s, 'kayit', { ...account, code: c.toLowerCase().replace(/(.{4})/g, '$1-') })
     expect(r.status).toBe(200)
     expect(r.json.admin).toBe(true)
-    // Kod dosyası silinir; aynı kodla ya da kodsuz ikinci hesap açılamaz (artık davet gerekir)
+    // Kod dosyası silinir; aynı kodla ya da kodsuz ikinci hesap açılamaz (sunucu kişiye özel)
     expect(existsSync(join(s.dir, 'veri', 'KURULUM-KODU.txt'))).toBe(false)
     expect((await post(s, 'kayit', { ...account, user: 'saldirgan', code: c })).status).toBe(403)
     expect((await post(s, 'kayit', { ...account, user: 'saldirgan', code: '' })).status).toBe(403)
@@ -210,7 +210,7 @@ describe.skipIf(!hasPhp)('sunucu: ayrı kurulum', () => {
   })
 })
 
-describe.skipIf(!hasPhp)('sunucu: davet, kurtarma anahtarı, parola değiştirme', () => {
+describe.skipIf(!hasPhp)('sunucu: tek kullanıcı, kurtarma anahtarı, parola değiştirme', () => {
   let s: Srv
   let admin: string
   beforeAll(async () => {
@@ -228,23 +228,11 @@ describe.skipIf(!hasPhp)('sunucu: davet, kurtarma anahtarı, parola değiştirme
     expect((await fetch(s.url, { method: 'PUT' })).status).toBe(405)
   })
 
-  it('davet kodu: yalnızca sunucu sahibi oluşturur, tek kullanımlık', async () => {
-    const inv = await post(s, 'davet', {}, admin)
-    expect(inv.status).toBe(200)
-    expect(inv.json.code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/)
-    // Kod sunucuda düz metin durmaz
-    const vdir = join(s.dir, 'veri')
-    const blob = readdirSync(vdir).filter((f) => f.startsWith('ders-')).map((f) => readFileSync(join(vdir, f)).toString('latin1')).join('')
-    expect(blob).not.toContain(String(inv.json.code).replace(/-/g, ''))
-    expect((await post(s, 'kayit', { ...account, code: inv.json.code })).status).toBe(409) // ad alınmış
-    const r = await post(s, 'kayit', { ...account, user: 'meslektas', code: inv.json.code })
-    expect(r.status).toBe(200)
-    expect(r.json.admin).toBe(false)
-    expect((await post(s, 'kayit', { ...account, user: 'ucuncu', code: inv.json.code })).status).toBe(403)
-    // Davetli kişi davet oluşturamaz ve sahibin verisini göremez
-    expect((await post(s, 'davet', {}, r.json.token as string)).status).toBe(403)
-    await post(s, 'gonder', { changes: [{ c: 'events', i: 'sahibin', d: 'QUJD', u: Date.now() }] }, admin)
-    expect(((await post(s, 'al', { since: 0 }, r.json.token as string)).json.changes as unknown[]).length).toBe(0)
+  it('tek kullanıcılık: ilk hesaptan sonra hesap açılamaz, davet ucu yok', async () => {
+    expect((await post(s, 'kayit', { ...account, user: 'ogretmen', code: 'ABCD-EFGH-JKLM' })).status).toBe(403)
+    expect((await post(s, 'kayit', { ...account, user: 'ogretmen' })).status).toBe(403)
+    expect((await post(s, 'davet', {}, admin)).status).toBe(404)
+    expect(existsSync(join(s.dir, 'veri', 'KURULUM-KODU.txt'))).toBe(false)
   })
 
   it('giriş şifreli veri anahtarını döner; parola değiştirmek mevcut parolayı ister ve diğer oturumları kapatır', async () => {
@@ -264,14 +252,14 @@ describe.skipIf(!hasPhp)('sunucu: davet, kurtarma anahtarı, parola değiştirme
   })
 
   it('kurtarma anahtarı: yanlışsa veri anahtarı verilmez; doğruysa yeni parola belirlenir, tüm oturumlar kapanır', async () => {
-    expect((await post(s, 'kurtar-on', { user: 'meslektas', rauth: 'f'.repeat(64) })).status).toBe(403)
+    expect((await post(s, 'kurtar-on', { user: 'ogretmen', rauth: 'f'.repeat(64) })).status).toBe(403)
     expect((await post(s, 'kurtar-on', { user: 'olmayan', rauth: RAUTH })).status).toBe(403)
-    const pre = await post(s, 'kurtar-on', { user: 'meslektas', rauth: RAUTH })
+    const pre = await post(s, 'kurtar-on', { user: 'ogretmen', rauth: RAUTH })
     expect(pre.json.rwrap).toBe(account.rwrap)
-    const old = (await post(s, 'giris', { user: 'meslektas', auth: AUTH })).json.token as string
+    const old = (await post(s, 'giris', { user: 'ogretmen', auth: 'e'.repeat(64) })).json.token as string
     const NEW = '1'.repeat(64)
-    expect((await post(s, 'kurtar', { user: 'meslektas', rauth: 'f'.repeat(64), salt: account.salt, kdf: account.kdf, auth: NEW, wrap: WRAP })).status).toBe(403)
-    const r = await post(s, 'kurtar', { user: 'meslektas', rauth: RAUTH, salt: account.salt, kdf: account.kdf, auth: NEW, wrap: WRAP, device: 'Yeni telefon' })
+    expect((await post(s, 'kurtar', { user: 'ogretmen', rauth: 'f'.repeat(64), salt: account.salt, kdf: account.kdf, auth: NEW, wrap: WRAP })).status).toBe(403)
+    const r = await post(s, 'kurtar', { user: 'ogretmen', rauth: RAUTH, salt: account.salt, kdf: account.kdf, auth: NEW, wrap: WRAP, device: 'Yeni telefon' })
     expect(r.status).toBe(200)
     expect((await post(s, 'al', { since: 0 }, old)).status).toBe(401)
     expect((await post(s, 'al', { since: 0 }, r.json.token as string)).status).toBe(200)
@@ -279,7 +267,7 @@ describe.skipIf(!hasPhp)('sunucu: davet, kurtarma anahtarı, parola değiştirme
     const t = r.json.token as string
     expect((await post(s, 'kurtarma-yenile', { current: AUTH, rauth: '2'.repeat(64), rwrap: WRAP }, t)).status).toBe(403)
     expect((await post(s, 'kurtarma-yenile', { current: NEW, rauth: '2'.repeat(64), rwrap: WRAP }, t)).status).toBe(200)
-    expect((await post(s, 'kurtar-on', { user: 'meslektas', rauth: RAUTH })).status).toBe(403)
+    expect((await post(s, 'kurtar-on', { user: 'ogretmen', rauth: RAUTH })).status).toBe(403)
   }, 30_000)
 })
 

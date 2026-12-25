@@ -2,6 +2,7 @@
 /**
  * Eşitleme sunucusunun güvenlik testleri: gerçek PHP sunucusunu başlatıp saldırı senaryolarını dener.
  * PHP (PDO SQLite ile) yoksa testler atlanır.
+ * MySQL ile denemek için: DA_TEST_MYSQL="kullanici:parola@127.0.0.1:3306" (kullanıcının veritabanı oluşturma izni olmalı).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { spawn, execSync, type ChildProcess } from 'node:child_process'
@@ -22,15 +23,38 @@ interface Srv {
   url: string
   dir: string
   proc: ChildProcess
+  dbName?: string
 }
 
 let port = 4300 + Math.floor(Math.random() * 500)
 
+/** MySQL ile çalışılıyorsa bağlantı bilgileri; yoksa SQLite */
+const MY = (() => {
+  const m = /^([^:]+):([^@]*)@([^:]+):(\d+)$/.exec(process.env.DA_TEST_MYSQL ?? '')
+  return m ? { user: m[1], pass: m[2], host: m[3], port: Number(m[4]) } : null
+})()
+const mysqlCli = (sql: string, db = '') =>
+  execSync(`mysql -h${MY!.host} -P${MY!.port} -u${MY!.user} -p'${MY!.pass}' ${db} -e ${JSON.stringify(sql)}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString()
+
+/** Sunucunun tuttuğu tüm veri (SQLite dosyaları ya da MySQL dökümü): içinde gizli bilgi olmadığını denetlemek için */
+function storedBlob(s: Srv): string {
+  if (s.dbName) return execSync(`mysqldump -h${MY!.host} -P${MY!.port} -u${MY!.user} -p'${MY!.pass}' ${s.dbName}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString('latin1')
+  const vdir = join(s.dir, 'veri')
+  return readdirSync(vdir).filter((f) => f.startsWith('ders-')).map((f) => readFileSync(join(vdir, f)).toString('latin1')).join('')
+}
+
 async function startServer(): Promise<Srv> {
   const dir = mkdtempSync(join(tmpdir(), 'ders-guvenlik-'))
   cpSync(join(__dirname), dir, { recursive: true, filter: (src) => !src.endsWith('.test.ts') })
-  writeFileSync(join(dir, 'ayarlar.php'), `<?php\n$DATA_DIR = ${JSON.stringify(join(dir, 'veri'))};\n$ALLOWED_ORIGINS[] = 'https://izinli.example';\n`)
   const p = port++
+  let dbName: string | undefined
+  let dbConf = ''
+  if (MY) {
+    dbName = `da_test_${p}_${Math.random().toString(36).slice(2, 8)}`
+    mysqlCli(`CREATE DATABASE ${dbName} CHARACTER SET utf8mb4`)
+    dbConf = `$DB = ['host' => '${MY.host}', 'port' => ${MY.port}, 'name' => '${dbName}', 'user' => '${MY.user}', 'pass' => '${MY.pass}'];\n`
+  }
+  writeFileSync(join(dir, 'ayarlar.php'), `<?php\n$DATA_DIR = ${JSON.stringify(join(dir, 'veri'))};\n${dbConf}$ALLOWED_ORIGINS[] = 'https://izinli.example';\n`)
   const proc = spawn('php', ['-S', `127.0.0.1:${p}`, '-t', dir], { stdio: 'ignore' })
   const url = `http://127.0.0.1:${p}/api.php`
   for (let i = 0; i < 50; i++) {
@@ -41,7 +65,7 @@ async function startServer(): Promise<Srv> {
     }
     await new Promise((r) => setTimeout(r, 100))
   }
-  return { url, dir, proc }
+  return { url, dir, proc, dbName }
 }
 
 async function post(s: Srv, a: string, body: unknown, token?: string, extra: Record<string, string> = {}) {
@@ -85,7 +109,14 @@ describe.skipIf(!hasPhp)('eşitleme sunucusu güvenliği', () => {
     expect(existsSync(join(s.dir, 'veri', 'KURULUM-KODU.txt'))).toBe(true)
     // Veri klasörü korumalı, veritabanı adı tahmin edilemez
     expect(readFileSync(join(s.dir, 'veri', '.htaccess'), 'utf8')).toContain('Require all denied')
-    expect(readdirSync(join(s.dir, 'veri')).some((f) => /^ders-[0-9a-f]{32}\.sqlite$/.test(f))).toBe(true)
+    if (MY) {
+      // MySQL: veriler veritabanında; veri klasöründe veritabanı dosyası yok
+      expect(j.db).toBe('mysql')
+      expect(readdirSync(join(s.dir, 'veri')).some((f) => f.endsWith('.sqlite'))).toBe(false)
+    } else {
+      expect(j.db).toBe('sqlite')
+      expect(readdirSync(join(s.dir, 'veri')).some((f) => /^ders-[0-9a-f]{32}\.sqlite$/.test(f))).toBe(true)
+    }
   })
 
   it('ilk hesap kurulum kodu olmadan açılamaz (sunucuyu ilk bulan ele geçiremez)', async () => {
@@ -313,8 +344,8 @@ describe.skipIf(!hasPhp)('uygulama ↔ sunucu: uçtan uca hesap akışı', () =>
       await expect(recoverAccount(server, 'öğretmen', recoveryKey, 'baska parola 12345', 'X')).rejects.toThrow()
 
       // Sunucu dosyasında ne veri anahtarı ne parola ne kurtarma anahtarı düz hâlde bulunur
-      const vdir = join(s.dir, 'veri')
-      const blob = readdirSync(vdir).filter((f) => f.startsWith('ders-')).map((f) => readFileSync(join(vdir, f)).toString('latin1')).join('')
+      const blob = storedBlob(s)
+      expect(blob.length).toBeGreaterThan(100)
       for (const x of [cfg.encKey, recoveryKey.replace(/-/g, ''), rk2.replace(/-/g, ''), 'kalem', 'silgi']) expect(blob).not.toContain(x)
     } finally {
       s.proc.kill()
@@ -384,7 +415,7 @@ describe.skipIf(!hasPhp)('sunucu: iki adımlı doğrulama', () => {
     }
   }, 60_000)
 
-  it('eski sürümle kurulmuş veritabanı kendiliğinden güncellenir (veri kaybolmaz)', async () => {
+  it.skipIf(!!MY)('eski sürümle kurulmuş (SQLite) veritabanı kendiliğinden güncellenir (veri kaybolmaz)', async () => {
     const s = await startServer()
     try {
       const t = await ready(s)

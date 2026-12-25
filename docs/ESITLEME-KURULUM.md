@@ -40,6 +40,19 @@ En küçük **Linux paylaşımlı hosting** paketi yeterlidir. Paket alırken ş
    **`KURULUM-KODU.txt`** dosyasını açıp 12 karakterlik **kurulum kodunu** not edin. Bu kodu yalnızca hosting
    panelinize girebilen kişi görebilir; böylece sunucuyu sizden önce bulan biri hesabı açamaz.
 
+### MySQL veritabanı (önerilen)
+
+Ayar yapılmazsa veriler veri klasöründeki bir SQLite dosyasında durur. Hosting panelindeki MySQL'i kullanmak için:
+
+1. Panelde **MySQL Veritabanları**: yeni veritabanı (ör. `ders`) ve yeni kullanıcı oluşturun, kullanıcıya bu
+   veritabanında **tüm yetkileri** verin. Panelin gösterdiği **tam adları** not edin (çoğu hostingde başında hesap adı olur).
+2. Dosya Yöneticisi'nde `ayarlar.ornek.php`'yi kopyalayıp adını **`ayarlar.php`** yapın, düzenleyip
+   `VERITABANI_ADI`, `KULLANICI_ADI`, `PAROLA` yerine kendi bilgilerinizi yazın, kaydedin.
+3. `https://api.alanadiniz.com/` adresini yenileyin: **"veritabanı: MySQL ✓"** yazmalı. Tablolar kendiliğinden oluşur.
+
+Veritabanında yalnızca şifreli kayıtlar durur; phpMyAdmin'de tabloları görürsünüz ama içerik okunamaz.
+`ayarlar.php` web'den okunamaz; parolayı kimseyle paylaşmayın.
+
 ## 4. Hesabınızı oluşturun (ilk cihaz)
 
 1. Uygulamada **Ayarlar → Hesap ve eşitleme → Hesap oluştur**.

@@ -27,6 +27,11 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # Sunucu güvenlik testleri MySQL ile de (GitHub sunucusunda hazır MySQL, kullanıcı root / root)
+      - name: Sunucu testleri (MySQL)
+        run: |
+          sudo systemctl start mysql.service
+          DA_TEST_MYSQL="root:root@127.0.0.1:3306" npx vitest run server
       # Güncelleme imza anahtarı: sürüm dosyası bununla imzalanır, açık anahtarı uygulamaya gömülür.
       # Depoya konmaz; APK imza anahtarı gibi önbellekte saklanır (keystore-keepalive.yml canlı tutar).
       - name: Güncelleme imza anahtarını önbellekten al

@@ -40,6 +40,9 @@ umask(0077);
 // Veri klasörü: ayarlar.php'de $DATA_DIR verilmezse, mümkünse hosting ev klasöründe (web kökünün DIŞINDA) bir klasör seçilir ve
 // seçim kalıcı olarak kaydedilir (veri-yolu.php). Olmazsa bu klasördeki "veri" kullanılır (web'den kapalı).
 $DATA_DIR = null;
+// MySQL / MariaDB (önerilen): hosting panelinde oluşturulan veritabanı. Bilgiler ayarlar.php'ye yazılır, burada boş kalır.
+// Boşsa veriler veri klasöründeki SQLite dosyasında tutulur.
+$DB = ['host' => '', 'name' => '', 'user' => '', 'pass' => '', 'port' => 3306];
 // Uygulama (Android) ve web / iPhone sürümü için izinli kaynaklar.
 // Sunucu api.alanadi.com'daysa web uygulaması https://app.alanadi.com kendiliğinden izinlidir.
 $ALLOWED_ORIGINS = ['https://localhost', 'capacitor://localhost'];
@@ -139,13 +142,46 @@ function data_dir(?string $configured): string
     return $choice;
 }
 
-function db(string $dir): PDO
+/** Veritabanı türü: 'mysql' ya da 'sqlite' */
+function db_kind(PDO $pdo): string
+{
+    return $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? 'mysql' : 'sqlite';
+}
+
+function db(string $dir, array $cfg): PDO
 {
     if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
         fail(500, 'Veri klasörü oluşturulamadı: klasöre yazma izni verin (755).');
     }
     protect_dir($dir);
-    if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+    $pdo = ($cfg['name'] ?? '') !== '' ? db_mysql($cfg) : db_sqlite($dir);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+    db_kind($pdo) === 'mysql' ? schema_mysql($pdo) : schema_sqlite($pdo);
+    return $pdo;
+}
+
+function db_mysql(array $c): PDO
+{
+    if (!in_array('mysql', PDO::getAvailableDrivers(), true)) {
+        fail(500, 'Hostingde PDO MySQL eklentisi yok. Panelden PHP eklentilerinde pdo_mysql\'ı açın.');
+    }
+    $dsn = 'mysql:host=' . ($c['host'] ?: 'localhost') . ';port=' . (int)($c['port'] ?? 3306) . ';dbname=' . $c['name'] . ';charset=utf8mb4';
+    try {
+        $pdo = new PDO($dsn, (string)($c['user'] ?? ''), (string)($c['pass'] ?? ''), [PDO::ATTR_TIMEOUT => 5]);
+    } catch (Throwable $e) {
+        // Bağlantı bilgileri yanıtta ya da kayıtta görünmesin
+        error_log('Ders Asistanı: MySQL bağlantısı kurulamadı (' . get_class($e) . ')');
+        fail(500, 'Veritabanına bağlanılamadı. ayarlar.php\'deki veritabanı adını, kullanıcıyı ve parolayı kontrol edin.');
+    }
+    $pdo->exec("SET SESSION sql_mode = 'STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION', time_zone = '+00:00'");
+    return $pdo;
+}
+
+function db_sqlite(string $dir): PDO
+{
+    if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
         fail(500, 'Hostingde PDO SQLite eklentisi yok. Panelden PHP eklentilerinde pdo_sqlite\'ı açın.');
     }
     // Dosya adı tahmin edilemez: .htaccess'i dikkate almayan sunucularda da indirilemesin
@@ -153,9 +189,54 @@ function db(string $dir): PDO
     $file = $found[0] ?? ($dir . '/ders-' . bin2hex(random_bytes(16)) . '.sqlite');
     $pdo = new PDO('sqlite:' . $file);
     @chmod($file, 0600);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-    $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+    return $pdo;
+}
+
+function schema_mysql(PDO $pdo): void
+{
+    // Bu uygulama için ayrı bir veritabanı açılması önerilir (tablo adları: users, tokens, records, attempts, secrets)
+    $t = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS users (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL UNIQUE,
+        salt VARCHAR(64) NOT NULL,
+        kdf VARCHAR(40) NOT NULL,
+        auth VARCHAR(255) NOT NULL,
+        wrap VARCHAR(200) NOT NULL,
+        rauth VARCHAR(255) NOT NULL,
+        rwrap VARCHAR(200) NOT NULL,
+        admin TINYINT NOT NULL DEFAULT 0,
+        rev BIGINT NOT NULL DEFAULT 0,
+        created BIGINT NOT NULL,
+        totp VARCHAR(64) NULL,
+        totp_pending VARCHAR(64) NULL,
+        totp_last BIGINT NOT NULL DEFAULT 0
+    ) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS tokens (
+        hash CHAR(64) NOT NULL PRIMARY KEY,
+        user_id INT UNSIGNED NOT NULL,
+        device VARCHAR(100) NOT NULL,
+        created BIGINT NOT NULL,
+        last_seen BIGINT NOT NULL,
+        KEY tokens_user (user_id)
+    ) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS records (
+        user_id INT UNSIGNED NOT NULL,
+        coll VARCHAR(20) NOT NULL,
+        id VARCHAR(300) NOT NULL,
+        data MEDIUMTEXT NULL,
+        updated BIGINT NOT NULL,
+        rev BIGINT NOT NULL,
+        device VARCHAR(16) NOT NULL DEFAULT '',
+        PRIMARY KEY (user_id, coll, id),
+        KEY records_rev (user_id, rev)
+    ) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS attempts (ip VARCHAR(64) NOT NULL, name VARCHAR(100) NOT NULL DEFAULT '', at BIGINT NOT NULL, KEY attempts_at (at), KEY attempts_ip (ip)) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS secrets (name VARCHAR(40) NOT NULL PRIMARY KEY, value VARCHAR(255) NOT NULL) $t");
+}
+
+function schema_sqlite(PDO $pdo): void
+{
     $pdo->exec('PRAGMA journal_mode = WAL');
     $pdo->exec('PRAGMA busy_timeout = 5000');
     $pdo->exec('PRAGMA secure_delete = ON');   // silinen veri dosyada üzerine yazılır
@@ -199,7 +280,6 @@ function db(string $dir): PDO
     foreach (['totp' => 'TEXT', 'totp_pending' => 'TEXT', 'totp_last' => 'INTEGER NOT NULL DEFAULT 0'] as $c => $type) {
         if (!in_array($c, $cols, true)) $pdo->exec("ALTER TABLE users ADD COLUMN $c $type");
     }
-    return $pdo;
 }
 
 /** Sunucuya özel gizli değer (sahte tuz üretmek için) */
@@ -207,7 +287,7 @@ function server_secret(PDO $pdo): string
 {
     $v = $pdo->query("SELECT value FROM secrets WHERE name = 'main'")->fetchColumn();
     if ($v === false) {
-        $pdo->prepare("INSERT OR IGNORE INTO secrets (name, value) VALUES ('main', ?)")->execute([bin2hex(random_bytes(32))]);
+        $pdo->prepare((db_kind($pdo) === 'mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE') . " INTO secrets (name, value) VALUES ('main', ?)")->execute([bin2hex(random_bytes(32))]);
         $v = $pdo->query("SELECT value FROM secrets WHERE name = 'main'")->fetchColumn();
     }
     return (string)$v;
@@ -446,13 +526,13 @@ if ($action !== 'durum' && $method !== 'POST') fail(405, 'Yalnızca POST');
 
 try {
     $DATA_DIR = data_dir($DATA_DIR);
-    $pdo = db($DATA_DIR);
+    $pdo = db($DATA_DIR, $DB);
 
     switch ($action) {
         case 'durum': {
             $setup = has_account($pdo);
             if (!$setup) setup_code($DATA_DIR);
-            respond(200, ['ok' => true, 'app' => 'ders-asistani', 'api' => API_VERSION, 'setup' => $setup, 'https' => is_https(), 'guncel' => PHP_VERSION_ID >= MIN_PHP]);
+            respond(200, ['ok' => true, 'app' => 'ders-asistani', 'api' => API_VERSION, 'setup' => $setup, 'db' => db_kind($pdo), 'https' => is_https(), 'guncel' => PHP_VERSION_ID >= MIN_PHP]);
         }
 
         // Hesap açma: yalnızca sunucuda hiç hesap yokken ve kurulum koduyla (tek kullanıcılık sunucu)
@@ -472,6 +552,8 @@ try {
             $k = key_fields($b);
             $r = ['auth' => str($b['rauth'] ?? null, 64, 'rauth', HEX64), 'wrap' => str($b['rwrap'] ?? null, 200, 'rwrap', B64)];
             $pdo->beginTransaction();
+            // Aynı anda gelen iki kayıt isteği sırayla işlenir (MySQL'de adlandırılmış kilit; SQLite yazmaları zaten sıralar)
+            if (db_kind($pdo) === 'mysql' && (int)$pdo->query("SELECT GET_LOCK('ders_asistani_kayit', 10)")->fetchColumn() !== 1) fail(503, 'Sunucu meşgul, tekrar deneyin');
             $pdo->prepare('INSERT INTO users (name, salt, kdf, auth, wrap, rauth, rwrap, admin, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
                 ->execute([$name, $k['salt'], $k['kdf'], password_hash($k['auth'], PASSWORD_DEFAULT), $k['wrap'], password_hash($r['auth'], PASSWORD_DEFAULT), $r['wrap'], 1, time()]);
             $id = (int)$pdo->lastInsertId();
@@ -660,8 +742,9 @@ try {
             if ((int)$q->fetchColumn() + $incoming > MAX_USER_BYTES) fail(507, 'Hesabın sunucudaki alanı doldu');
             $pdo->beginTransaction();
             $q = $pdo->prepare('SELECT updated FROM records WHERE user_id = ? AND coll = ? AND id = ?');
-            $up = $pdo->prepare('INSERT OR REPLACE INTO records (user_id, coll, id, data, updated, rev, device) VALUES (?, ?, ?, ?, ?, ?, ?)');
-            $rq = $pdo->prepare('SELECT rev FROM users WHERE id = ?');
+            $up = $pdo->prepare((db_kind($pdo) === 'mysql' ? 'REPLACE' : 'INSERT OR REPLACE') . ' INTO records (user_id, coll, id, data, updated, rev, device) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            // MySQL'de iki cihaz aynı anda gönderirse sıra numarası çakışmasın diye kullanıcı satırı kilitlenir
+            $rq = $pdo->prepare('SELECT rev FROM users WHERE id = ?' . (db_kind($pdo) === 'mysql' ? ' FOR UPDATE' : ''));
             $rq->execute([$me['user_id']]);
             $rev = (int)$rq->fetchColumn();
             $applied = 0;

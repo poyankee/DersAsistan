@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.30'
+export const APP_VERSION = '0.31'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -12,6 +12,17 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
 export const NATIVE_LEVEL = 4
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.31',
+    items: [
+      'Yeni Cam görünümü: renkli yumuşak zemin, buzlu cam kartlar, yüzen menü (koyu modda da)',
+      'Daha sade menü: Bugün, Takvim, Öğrenciler, Para, Görevler. Defter ve ders raporu Öğrenciler\'de; gelir–gider ve maliyet raporu Para\'da',
+      'Tek + düğmesi: ders, görev, sınav, ödeme al, gider öde, not, öğrenci',
+      'Bugün: sıradaki derse kalan süre halkası, günün akışı ve tek "Bekleyenler" kutusu',
+      'Ayarlar 4 grupta; telefonda sağ üstteki daireden açılır',
+      'iPhone: Ana Ekran\'dan açılınca ya da yazı kutusuna dokununca sayfa yakınlaşmaz',
+    ],
+  },
   {
     version: '0.30',
     items: [

@@ -110,8 +110,21 @@ export async function openAttachment(a: Attachment) {
     await Share.share({ title: a.name, files: [dst.uri], dialogTitle: 'Aç veya gönder' })
     return
   }
-  const url = URL.createObjectURL(await readAttachment(a))
-  window.open(url, '_blank', 'noopener')
+  const blob = await readAttachment(a)
+  // Yalnızca resim, PDF ve düz metin yeni sekmede açılır; diğerleri (HTML, SVG vb. içinde kod çalıştırabilecek dosyalar)
+  // uygulamanın adresinde açılmasın diye indirilir
+  const viewable = /^(image\/(png|jpe?g|gif|webp|heic|heif|bmp)|application\/pdf|text\/plain)$/i.test(blob.type || a.type || '')
+  const url = URL.createObjectURL(blob)
+  if (viewable) window.open(url, '_blank', 'noopener')
+  else {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = a.name || 'dosya'
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  }
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 

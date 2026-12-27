@@ -155,3 +155,10 @@
 @media (max-width: 1100px) { .subnav { padding: 16px 22px 0; } }
 @media (max-width: 720px) { .subnav { padding: 12px 14px 0; overflow-x: auto; } .subnav button { white-space: nowrap; } }
 .page-loading { min-height: 60vh; }
+
+/* iPhone: 16px'ten küçük yazılı kutuya dokununca Safari sayfayı yakınlaştırır ve Ana Ekran uygulamasında
+   bu yakınlık bir sonraki açılışta da kalır. Dokunmatik ekranlarda yazı kutuları en az 16px; çift dokunma yakınlaştırmaz. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: max(16px, 1em) !important; }
+}

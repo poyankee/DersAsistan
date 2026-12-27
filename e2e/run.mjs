@@ -58,8 +58,14 @@ async function open(browser) {
   await page.goto(BASE)
   await page.getByRole('button', { name: 'Başlayalım' }).click()
   // Sınıflar ve Kişisel artık alt sekme: önce bağlı oldukları sayfa, sonra sekme
-  const SUB = { Sınıflar: ['Öğrenciler', 'Kurum sınıfları'], Kişisel: ['Görevler', 'Kişisel'] }
+  // Yeni düzen: 5 ana bölüm; Sınıflar, Defter ve ders raporu Öğrenciler'in, Kişisel Görevler'in alt sekmesi; Ödemeler artık Para
+  const SUB = { Sınıflar: ['Öğrenciler', 'Sınıflar'], Kişisel: ['Görevler', 'Kişisel'], 'Ders Defteri': ['Öğrenciler', 'Defter'], Raporlar: ['Öğrenciler', 'Rapor'], Ödemeler: ['Para'] }
   const nav = async (label) => {
+    if (label === 'Para raporu') {
+      await page.locator('.side-nav button', { hasText: 'Para' }).first().click()
+      await page.locator('.tabs-seg button', { hasText: 'Rapor' }).first().click()
+      return
+    }
     const [parent, sub] = SUB[label] ?? [label]
     await page.locator('.side-nav button', { hasText: parent }).first().click()
     if (sub) await page.locator('.subnav button', { hasText: sub }).click()
@@ -196,7 +202,7 @@ test('Görevler sekmesi ve Ödemelerim', async (browser) => {
   await page.keyboard.press('Enter')
   assert.match(await page.locator('.page').innerText(), /Yazılıları oku/)
   await nav('Ödemeler')
-  await page.locator('.tabs-seg button', { hasText: 'Ödemelerim' }).click()
+  await page.locator('.tabs-seg button', { hasText: 'Giderler' }).click()
   await page.locator('.bills .btn.primary', { hasText: 'Ödeme kalemi' }).click()
   await page.locator('.modal input').first().fill('İş Bankası kredi kartı')
   await page.locator('.modal input[type=number]').nth(0).fill('20')
@@ -282,7 +288,7 @@ test('iki cihaz kendi sunucu üzerinden eşitlenir (şifreli)', async (browser) 
   const connectDevice = async (newAccount, name) => {
     const d = await open(browser)
     await d.nav('Ayarlar')
-    await d.page.locator('.sn-item', { hasText: 'Hesap ve eşitleme' }).click()
+    await d.page.locator('.sn-item', { hasText: 'Hesap ve yedek' }).click()
     const panel = d.page.locator('.panel', { has: d.page.locator('h3', { hasText: 'eşitleme (telefon' }) })
     const other = panel.getByRole('button', { name: 'Başka bir sunucu kullan' })
     if (await other.count()) await other.click()
@@ -322,7 +328,7 @@ test('iki cihaz kendi sunucu üzerinden eşitlenir (şifreli)', async (browser) 
   }
   const syncAndOpenTasks = async (d) => {
     await d.nav('Ayarlar')
-    await d.page.locator('.sn-item', { hasText: 'Hesap ve eşitleme' }).click()
+    await d.page.locator('.sn-item', { hasText: 'Hesap ve yedek' }).click()
     const panel = d.page.locator('.panel', { has: d.page.locator('h3', { hasText: 'eşitleme (telefon' }) })
     await panel.getByRole('button', { name: 'Şimdi eşitle' }).click()
     await panel.locator('.sync-status', { hasText: 'Eşitlendi' }).waitFor({ timeout: 20000 })
@@ -379,15 +385,22 @@ async function seed(page, extra = {}) {
   await page.reload()
 }
 
+// Ana sayfadaki "Diğer kartlar" bölümünü açar (sıradaki ders, çizelge, ders defteri ve görevler dışındaki kartlar)
+const openMore = async (page) => {
+  await page.waitForSelector('.home-edit')
+  if (await page.locator('.home-more[aria-expanded="false"]').count()) await page.locator('.home-more').click()
+}
+
 test('ana sayfa: selamlama, günün dersleri, sıradaki ders, not ekleme', async (browser) => {
   const { page, errors } = await open(browser)
   await seed(page)
-  await page.waitForSelector('.home-grid')
+  await page.waitForSelector('.home-edit')
   assert.match(await page.locator('.home-hello h1').innerText(), /Günaydın|İyi günler/)
   assert.match(await page.locator('.home-hello h1').innerText(), /Ayşe/)
-  assert.equal(await page.locator('.timeline .tl-item').count(), 2)
+  assert.equal(await page.locator('.day-tl .dt-ev').count(), 2)
   assert.match(await page.locator('.next-card').innerText(), /Sıradaki Ders[\s\S]*Gül[\s\S]*15:00/)
   // Not ekle
+  await openMore(page)
   await page.locator('.quick-grid button', { hasText: 'Not Ekle' }).click()
   await page.locator('.memo-input').fill('Deneme sınavı soruları hazırlanacak')
   await page.locator('.modal-foot .btn.primary').click()
@@ -442,7 +455,7 @@ test('öğrenci dosyası: notlar ders kayıtlarında görünmez, Notlar sekmesin
 test('Gelirlerim: kurumdan iki ödeme (5\'i ve 15\'i), gelir–gider raporu; puantaj yok', async (browser) => {
   const { page, errors, nav } = await open(browser)
   await nav('Ödemeler')
-  await page.locator('.tabs-seg button', { hasText: 'Gelirlerim' }).click()
+  await page.locator('.tabs-seg button', { hasText: 'Gelirler' }).click()
   await page.locator('.bills .chip', { hasText: 'Kurum ek ders ücreti' }).click()
   await page.locator('.modal-foot .btn.primary').click()
   for (const [amount, day] of [['1200', '05'], ['300', '15']]) {
@@ -452,7 +465,7 @@ test('Gelirlerim: kurumdan iki ödeme (5\'i ve 15\'i), gelir–gider raporu; pua
     await page.locator('.modal-foot .btn.primary').click()
   }
   assert.match(await page.locator('.bills .kpis').innerText(), /Alınan\s*1\.500/)
-  await nav('Raporlar')
+  await nav('Para raporu')
   assert.equal(await page.locator('.tabs-seg button', { hasText: 'Puantaj' }).count(), 0)
   await page.locator('.tabs-seg button', { hasText: 'Gelir – gider' }).click()
   assert.match(await page.locator('.bill-table').first().innerText(), /Gelirlerim[\s\S]*1\.500/)
@@ -476,13 +489,13 @@ test('Ödemelerim: 2 ayda bir ödenen kalem yalnızca o aylarda görünür', asy
 test('menü: Sınıflar ve Kişisel alt sekme; sıralama ve gizleme ayardan değişir', async (browser) => {
   const { page, errors, nav } = await open(browser)
   const labels = async () => page.locator('.sidebar .side-nav').first().locator('button span').evaluateAll((els) => els.map((e) => e.textContent))
-  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Öğrenciler', 'Ders Defteri', 'Ödemeler', 'Raporlar'])
+  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Öğrenciler', 'Para', 'Görevler'])
   await nav('Ayarlar')
-  await page.locator('.sn-item', { hasText: 'Menü ve ana sayfa' }).click()
-  await page.getByRole('button', { name: 'Ödemeler yukarı' }).click()
-  await page.getByRole('button', { name: 'Ödemeler yukarı' }).click()
-  await page.locator('.menu-order').first().locator('li', { hasText: 'Ders Defteri' }).locator('input[type=checkbox]').uncheck()
-  assert.deepEqual(await labels(), ['Bugün', 'Takvim', 'Görevler', 'Ödemeler', 'Öğrenciler', 'Raporlar'])
+  await page.locator('.sn-item', { hasText: 'Görünüm' }).click()
+  await page.getByRole('button', { name: 'Para yukarı' }).click()
+  await page.getByRole('button', { name: 'Para yukarı' }).click()
+  await page.locator('.menu-order').first().locator('li', { hasText: 'Takvim' }).locator('input[type=checkbox]').uncheck()
+  assert.deepEqual(await labels(), ['Bugün', 'Para', 'Öğrenciler', 'Görevler'])
   // Kişisel sekmesinden kategori ekleme
   await nav('Kişisel')
   page.once('dialog', (d) => d.accept('Spor'))
@@ -553,23 +566,23 @@ test('haftalık görünümde ders kenara sürüklenip bekletilince önceki hafta
 
 test('ana sayfa kartları gizlenip sıralanabilir', async (browser) => {
   const { page, errors } = await open(browser)
-  await page.waitForSelector('.home-grid')
-  const titles = () => page.locator('.home-grid > .hcard').evaluateAll((els) => els.map((e) => e.querySelector('h3, .next-label')?.textContent?.trim()))
-  // Varsayılan sade düzen: 6 kart
-  assert.equal((await titles()).length, 6)
+  await openMore(page)
+  const titles = () => page.locator('.home .hcard').evaluateAll((els) => els.map((e) => e.querySelector('h3, .next-label')?.textContent?.trim()))
+  const n = (await titles()).length
+  assert.ok((await titles()).some((x) => /Bu Hafta/.test(x)))
   await page.getByRole('button', { name: /Ana sayfayı düzenle/ }).click()
   await page.locator('.menu-order li', { hasText: 'Bu Hafta' }).locator('input[type=checkbox]').uncheck()
   await page.locator('.menu-order li', { hasText: 'Notlarım' }).locator('input[type=checkbox]').check()
   await page.getByRole('button', { name: 'Notlarım yukarı' }).click()
   await page.keyboard.press('Escape')
   const t = await titles()
-  assert.equal(t.length, 6)
+  assert.equal(t.length, n)
   assert.ok(!t.some((x) => /Bu Hafta/.test(x)))
   assert.ok(t.some((x) => /Notlarım/.test(x)))
-  // Kalıcı
+  // Kalıcı (Diğer kartlar açık kalır)
   await page.reload()
-  await page.waitForSelector('.home-grid')
-  assert.equal((await titles()).length, 6)
+  await page.waitForSelector('.home-edit')
+  assert.equal((await titles()).length, n)
   assert.deepEqual(errors, [])
 })
 
@@ -643,14 +656,14 @@ test('temalar: varsayılan Sade; Gün batımı, Kış ve Gece seçilebilir; klas
 test('ana sayfa: Ders Defteri\'nden konu yazma, boş saatten ders ekleme, özet çipleri', async (browser) => {
   const { page, errors } = await open(browser)
   await seed(page)
-  await page.waitForSelector('.home-grid')
+  await page.waitForSelector('.home-edit')
   // 09:00 dersi bitti, konusu yok → Ders Defteri'nde
   const card = page.locator('.pending-card')
   assert.match(await card.innerText(), /Gül/)
   assert.match(await page.locator('.day-chips').innerText(), /1 kayıt bekliyor/)
   await card.locator('input').fill('Kesirler giriş')
   await card.locator('input').press('Enter')
-  assert.match(await card.innerText(), /Son dersler yazıldı/)
+  assert.match(await card.innerText(), /Son derslerin konusu yazıldı/)
   // Zaman çizelgesinde konu görünür
   assert.match(await page.locator('.lessons-card').innerText(), /Kesirler giriş/)
   // Sıradaki ders kartında geçen dersin konusu
@@ -678,7 +691,7 @@ test('haftada iki gün tekrar; toplu deneme; ödemede bitiş ayı', async (brows
   // 16.11.2026 Pzt + Per, 4 hafta → 8 ders; 29 Ekim gibi tatiller atlanmaz
   const newEv = async () => {
     await page.locator('.create-btn').click()
-    await page.locator('button', { hasText: /^Etkinlik$/ }).click()
+    await page.locator('button', { hasText: /^Ders \/ etkinlik$/ }).click()
     await page.locator('.modal', { hasText: 'Yeni etkinlik' }).waitFor()
   }
   await newEv()
@@ -758,6 +771,7 @@ test('geri sayım kartı: ileri tarihli görev ve tek seferlik etkinlik; gece se
     localStorage.setItem('ders-asistan-v1', JSON.stringify(d))
   })
   await page.reload()
+  await openMore(page)
   const card = page.locator('.countdown-card')
   await card.waitFor()
   // En yakın: Konferans (4 gün); proje listede (31 gün); 1 gün sonraki sıradan görev otomatik girmez
@@ -777,8 +791,8 @@ test('geri sayım kartı: ileri tarihli görev ve tek seferlik etkinlik; gece se
 test('iptal nedeni seçilir ve Raporlar → Dersler\'de görünür', async (browser) => {
   const { page, errors, nav } = await open(browser)
   await seed(page)
-  await page.waitForSelector('.home-grid')
-  await page.locator('.tl-item').first().click()
+  await page.waitForSelector('.home-edit')
+  await page.locator('.dt-card').first().click()
   await page.locator('.peek-btn', { hasText: 'İptal et' }).click()
   await page.locator('.cancel-why .chip', { hasText: 'Hastalık' }).click()
   await page.keyboard.press('Escape')

@@ -1,6 +1,6 @@
 import { DEFAULT_SERVER } from './lib/sync'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { BarChart3, NotebookPen, PanelLeftClose, PanelLeftOpen, CalendarDays, CalendarPlus, GraduationCap, Home, LayoutGrid, ListTodo, Plus, School, Search, Settings, UserRound, Users, Wallet } from 'lucide-react'
+import { BarChart3, NotebookPen, PanelLeftClose, PanelLeftOpen, CalendarDays, CalendarPlus, FileText, GraduationCap, Home, ListTodo, Plus, Receipt, School, Search, Settings, UserPlus, UserRound, Users, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { PeopleView } from './components/PeoplePage'
 import TodayPage from './components/TodayPage'
@@ -31,7 +31,10 @@ import { onAppAction, setBackHandler, setSystemBars } from './lib/native'
 import { syncSoon } from './lib/syncManager'
 import SyncBadge from './components/SyncBadge'
 import { syncNotifications } from './lib/notify'
-import { NAV_LABEL, NAV_PARENT, navOrder, type NavTab } from './lib/nav'
+import { NAV_LABEL, NAV_PARENT, SUB_TABS, navOrder, type NavTab } from './lib/nav'
+import { MemoEditor } from './components/HomeExtras'
+import { uid } from './lib/util'
+import type { Memo } from './lib/types'
 import type { PayTab } from './components/PaymentsPage'
 
 // Açılışta yalnızca Bugün yüklenir; diğer sayfalar ilk açıldıklarında ayrı parçalar olarak gelir
@@ -46,8 +49,6 @@ const SettingsPage = lazy(() => import('./components/SettingsPage'))
 export type Tab = NavTab | 'ayarlar'
 
 const ICONS: Record<NavTab, LucideIcon> = { bugun: Home, takvim: CalendarDays, defter: NotebookPen, gorevler: ListTodo, ozel: Users, siniflar: School, kisisel: UserRound, odemeler: Wallet, ozet: BarChart3 }
-/** Telefonda alt menüde gösterilen sayfa sayısı (geri kalanı "Menü"de) */
-const BOTTOM_COUNT = 4
 const PEOPLE_VIEW: Partial<Record<Tab, PeopleView>> = { ozel: 'ogrenci', siniflar: 'sinif', kisisel: 'kisisel' }
 
 /** Kayıtlı bir etkinliğe dokununca küçük kart, yeni etkinlik için form açılır */
@@ -66,11 +67,13 @@ export default function App() {
   const [classCode, setClassCode] = useState<string | null>(null)
   const [payPick, setPayPick] = useState(false)
   const [payTab, setPayTab] = useState<{ tab: PayTab; n: number } | null>(null)
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [memo, setMemo] = useState<Memo | null>(null)
   const order = navOrder(data.settings)
   // Alt sekmeler (Sınıflar, Kişisel) menüde bağlı oldukları sayfayı seçili gösterir
   const navTab = tab === 'ayarlar' ? tab : NAV_PARENT[tab] ?? tab
   const bookCount = pendingLogs(data, todayISO(), nowHM(), 7).length
+  const parent: NavTab | null = tab === 'ayarlar' ? null : NAV_PARENT[tab] ?? tab
+  const subTabs = parent ? SUB_TABS[parent] : undefined
   const TABS = order.map((id) => ({ id, label: NAV_LABEL[id], short: NAV_LABEL[id], icon: ICONS[id] }))
   const goBills = (t: PayTab = 'gider') => {
     setPayTab({ tab: t, n: Date.now() })
@@ -285,8 +288,8 @@ export default function App() {
             <button key={t.id} className={navTab === t.id ? 'active' : ''} onClick={() => go(t.id)} title={t.label}>
               <t.icon size={19} strokeWidth={2} />
               <span>{t.label}</span>
-              {t.id === 'ozel' && reminders.length > 0 && <em className="nav-badge" aria-label={`${reminders.length} ödeme bekleniyor`}>{reminders.length}</em>}
-              {t.id === 'defter' && bookCount > 0 && <em className="nav-badge soft" aria-label={`${bookCount} ders kaydı bekliyor`}>{bookCount}</em>}
+              {t.id === 'odemeler' && reminders.length > 0 && <em className="nav-badge" aria-label={`${reminders.length} ödeme bekleniyor`}>{reminders.length}</em>}
+              {t.id === 'ozel' && bookCount > 0 && <em className="nav-badge soft" aria-label={`${bookCount} ders kaydı bekliyor`}>{bookCount}</em>}
             </button>
           ))}
         </nav>
@@ -305,10 +308,9 @@ export default function App() {
 
       <main className="content">
         <div key={tab} className="page-anim">
-        {tab === 'bugun' && <TodayPage openEvent={openEvent} goCalendar={goCalendar} goSettings={() => go('ayarlar')} onSearch={() => setSearching(true)} openTask={setTask} goBills={() => goBills('gider')} goTasks={() => go('gorevler')} onNewEvent={newEvent} onNewTask={() => setTask(newTask())} goReports={() => go('ozet')} reminderCount={reminders.length} onReminders={() => setRemindOpen(true)} onOpenExam={setExam} onAddExam={() => setExam(newExam())} goBook={() => go('defter')} />}
+        {tab === 'bugun' && <TodayPage openEvent={openEvent} goCalendar={goCalendar} goSettings={() => go('ayarlar')} onSearch={() => setSearching(true)} openTask={setTask} goBills={() => goBills('gider')} goTasks={() => go('gorevler')} onNewEvent={newEvent} onNewTask={() => setTask(newTask())} goReports={() => goBills('rapor')} reminderCount={reminders.length} onReminders={() => setRemindOpen(true)} onOpenExam={setExam} onAddExam={() => setExam(newExam())} goBook={() => go('defter')} />}
         <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
-        {(tab === 'gorevler' || tab === 'kisisel') && <SubTabs value={tab} items={[['gorevler', 'Görevler'], ['kisisel', 'Kişisel']]} onChange={go} />}
-        {(tab === 'ozel' || tab === 'siniflar') && !studentId && !classCode && !payPick && <SubTabs value={tab} items={[['ozel', 'Özel ders öğrencileri'], ['siniflar', 'Kurum sınıfları']]} onChange={go} />}
+        {subTabs && !(tab === 'ozel' && (studentId || payPick)) && !(tab === 'siniflar' && classCode) && <SubTabs value={tab} items={subTabs} onChange={go} />}
         {tab === 'gorevler' && <TasksPage onOpen={setTask} />}
         {tab === 'defter' && <LessonBookPage openEvent={openEvent} />}
         {tab === 'odemeler' && <PaymentsPage key={payTab?.n ?? 0} initial={payTab?.tab} openStudent={openStudent} />}
@@ -343,54 +345,39 @@ export default function App() {
             onReminders={() => setRemindOpen(true)}
           />
         )}
-          {tab === 'ozet' && <SummaryPage />}
+          {tab === 'ozet' && <SummaryPage mode="dersler" />}
           {tab === 'ayarlar' && <SettingsPage />}
         </Suspense>
         </div>
       </main>
 
       <nav className="bottom-nav">
-        {TABS.slice(0, BOTTOM_COUNT).map((t) => (
+        {TABS.map((t) => (
           <button key={t.id} className={navTab === t.id ? 'active' : ''} onClick={() => go(t.id)}>
-            <span className="pill"><t.icon size={21} strokeWidth={navTab === t.id ? 2.4 : 2} />{t.id === 'ozel' && reminders.length > 0 && <em className="nav-badge">{reminders.length}</em>}</span>
+            <span className="pill"><t.icon size={21} strokeWidth={navTab === t.id ? 2.4 : 2} />{t.id === 'odemeler' && reminders.length > 0 && <em className="nav-badge">{reminders.length}</em>}</span>
             <span className="lbl">{t.short}</span>
           </button>
         ))}
-        {(() => {
-          const rest = TABS.slice(BOTTOM_COUNT)
-          const inRest = tab === 'ayarlar' || rest.some((t) => t.id === navTab)
-          const badge = rest.some((t) => t.id === 'ozel') && reminders.length > 0
-          return (
-            <button className={inRest ? 'active' : ''} onClick={() => setMoreOpen(true)}>
-              <span className="pill"><LayoutGrid size={21} strokeWidth={inRest ? 2.4 : 2} />{badge && <em className="nav-badge">{reminders.length}</em>}</span>
-              <span className="lbl">Menü</span>
-            </button>
-          )
-        })()}
       </nav>
-      {moreOpen && (
-        <Modal title="Menü" onClose={() => setMoreOpen(false)}>
-          <div className="action-grid more-grid">
-            {[...TABS.slice(BOTTOM_COUNT), { id: 'ayarlar' as Tab, label: 'Ayarlar', short: 'Ayarlar', icon: Settings }].map((t) => (
-              <button key={t.id} className={navTab === t.id ? 'active' : ''} onClick={() => { setMoreOpen(false); go(t.id) }}>
-                <t.icon size={22} /><span>{t.label}</span>
-                {t.id === 'ozel' && reminders.length > 0 && <em className="nav-badge">{reminders.length}</em>}
-              </button>
-            ))}
-          </div>
-        </Modal>
+      {tab !== 'bugun' && (
+        <button className={'top-profile only-mobile' + (tab === 'ayarlar' ? ' active' : '')} onClick={() => go('ayarlar')} aria-label="Ayarlar" title="Ayarlar">
+          {(data.settings.userName ?? '').trim().charAt(0).toLocaleUpperCase('tr') || <Settings size={19} />}
+        </button>
       )}
-      {tab !== 'ayarlar' && tab !== 'ozet' && (
+      {tab !== 'ayarlar' && (
         <button className="fab" onClick={() => setFabOpen(true)} aria-label="Yeni"><Plus size={26} /></button>
       )}
 
       {fabOpen && (
         <Modal title="Yeni ekle" onClose={() => setFabOpen(false)}>
           <div className="action-grid">
-            <button onClick={() => { setFabOpen(false); newEvent() }}><CalendarPlus size={22} /><span>Etkinlik</span></button>
+            <button onClick={() => { setFabOpen(false); newEvent() }}><CalendarPlus size={22} /><span>Ders / etkinlik</span></button>
             <button onClick={() => { setFabOpen(false); setTask(newTask()) }}><ListTodo size={22} /><span>Görev</span></button>
             <button onClick={() => { setFabOpen(false); setExam(newExam()) }}><GraduationCap size={22} /><span>Sınav / teslim</span></button>
             <button onClick={() => { setFabOpen(false); go('ozel'); setStudentId(null); setPayPick(true) }} disabled={!data.students.length}><Wallet size={22} /><span>Ödeme al</span></button>
+            <button onClick={() => { setFabOpen(false); goBills('gider') }}><Receipt size={22} /><span>Gider öde</span></button>
+            <button onClick={() => { setFabOpen(false); setMemo({ id: uid(), text: '', createdAt: Date.now() }) }}><FileText size={22} /><span>Not</span></button>
+            <button onClick={() => { setFabOpen(false); setStudentId(null); setClassCode(null); requestIntent('new-student'); go('ozel') }}><UserPlus size={22} /><span>Öğrenci</span></button>
           </div>
         </Modal>
       )}
@@ -412,6 +399,7 @@ export default function App() {
       {editing && (
         <EventModal key={'id' in editing && editing.id ? editing.id : 'new-' + JSON.stringify(editing)} initial={editing} onClose={() => setEditing(null)} />
       )}
+      {memo && <MemoEditor memo={memo} onClose={() => setMemo(null)} />}
       {task && <TaskForm initial={task} onClose={() => setTask(null)} />}
       {exam && <ExamForm initial={exam} onClose={() => setExam(null)} />}
       {searching && <SearchModal onClose={() => setSearching(false)} onStudent={openStudent} onClass={openClass} onTask={setTask} onExam={setExam} />}

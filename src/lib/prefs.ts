@@ -4,7 +4,7 @@
  */
 export type PrefKey =
   | 'side-wide' | 'cal-view' | 'cal-hour-px' | 'cal-layers' | 'cal-side'
-  | 'task-sort' | 'task-cat' | 'da-splash' | 'backup-share'
+  | 'task-sort' | 'task-cat' | 'da-splash' | 'backup-share' | 'home-more'
 
 export function getPref<T extends string | number>(key: PrefKey, fallback: T): T {
   try {

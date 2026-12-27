@@ -12,26 +12,26 @@ import { money } from '../lib/util'
 
 type STab = 'dersler' | 'para' | 'maliyet'
 
-/** Raporlar: yalnızca tablolar ve özetler (para işlemleri Ödemeler sayfasında) */
-export default function SummaryPage() {
-  const [tab, setTab] = useState<STab>('dersler')
-  // Üç sekme: dersler (sayılar + aylık özet), para (gelir–gider + ders geliri), maliyet
-  const T: [STab, string][] = [['dersler', 'Dersler'], ['para', 'Gelir – gider'], ['maliyet', 'Maliyet']]
+/** Raporlar iki yerde: Öğrenciler → Rapor (dersler, iptaller, aylık özet) ve Para → Rapor (gelir–gider, maliyet) */
+export default function SummaryPage({ mode }: { mode: 'dersler' | 'para' }) {
+  const [tab, setTab] = useState<STab>(mode === 'dersler' ? 'dersler' : 'para')
+  if (mode === 'dersler')
+    return (
+      <div className="page">
+        <div className="page-head art-head"><PageArt /><h2>Ders raporu</h2></div>
+        <StudentReport />
+        <h3 className="report-sep">İptaller</h3>
+        <CancelReport />
+        <h3 className="report-sep">Aylık özet</h3>
+        <MonthlySummary />
+      </div>
+    )
+  const T: [STab, string][] = [['para', 'Gelir – gider'], ['maliyet', 'Maliyet']]
   return (
-    <div className="page">
-      <div className="page-head art-head"><PageArt /><h2>Raporlar</h2></div>
-      <div className="seg tabs-seg scroll-seg">
+    <div className="para-report">
+      <div className="seg tabs-seg sub-seg">
         {T.map(([k, l]) => <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
-      {tab === 'dersler' && (
-        <>
-          <StudentReport />
-          <h3 className="report-sep">İptaller</h3>
-          <CancelReport />
-          <h3 className="report-sep">Aylık özet</h3>
-          <MonthlySummary />
-        </>
-      )}
       {tab === 'para' && (
         <>
           <CashReport />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { AlarmClock, Flag, Hourglass, BarChart3, BellRing, CalendarClock, Check, ChevronRight, Clock4, GraduationCap, NotebookPen, Plus, Receipt, Search, Wallet } from 'lucide-react'
 import type { OpenEvent } from '../App'
 import type { CalEvent, Exam, Task } from '../lib/types'
@@ -16,7 +16,7 @@ const daysTo = (from: string, to: string) => Math.round((fromISO(to).getTime() -
 const ago = (n: number) => (n === 0 ? 'Bugün' : n === 1 ? 'Dün' : `${n} gün önce`)
 
 /** Ders kaydı bekleyenler: yapılmış ama konusu yazılmamış dersler (son 7 gün); konu doğrudan buradan yazılır */
-export function PendingBox({ openEvent, goBook }: { openEvent: OpenEvent; goBook?: () => void }) {
+export function PendingBox({ openEvent, goBook, title = 'Ders Defteri', extra }: { openEvent: OpenEvent; goBook?: () => void; title?: string; extra?: ReactNode }) {
   const data = useData()
   const today = todayISO()
   const now = nowHM()
@@ -30,12 +30,13 @@ export function PendingBox({ openEvent, goBook }: { openEvent: OpenEvent; goBook
   return (
     <section className="hcard pending-card" id="kayit-bekleyen">
       <div className="hcard-head">
-        <h3><NotebookPen size={20} /> Ders Defteri</h3>
+        <h3><NotebookPen size={20} /> {title}</h3>
         {list.length > 0 && <span className="count-pill">{list.length} kayıt bekliyor</span>}
-        {goBook && <button className="link-head" onClick={goBook}>Tümü <ChevronRight size={15} /></button>}
+        {goBook && <button className="link-head" onClick={goBook}>Defter <ChevronRight size={15} /></button>}
       </div>
+      {extra}
       {list.length === 0 ? (
-        <div className="all-done"><span>✍️</span><p className="muted small">Son dersler yazıldı. Ders bitince konusunu buradan hızlıca yazabilirsin.</p></div>
+        <div className="all-done"><span>✍️</span><p className="muted small">Son derslerin konusu yazıldı. Ders bitince konusunu buradan hızlıca yazabilirsin.</p></div>
       ) : (
         <ul className="pending-list">
           {list.slice(0, 4).map((e) => (

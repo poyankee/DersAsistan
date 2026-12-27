@@ -1,0 +1,126 @@
+/* ============ Sade: yumuşak renk geçişli zemin ve odaklı ana sayfa ============
+   Düz beyaz yerine sayfanın üstünde çok hafif, iki tonlu bir renk geçişi; kartlar çerçevesiz,
+   hafif gölgeyle bu zeminin üstünde durur. Ana sayfa: büyük "sıradaki ders", günün zaman
+   çizelgesi, yanında ders defteri ve görevler; diğer kartlar "Diğer kartlar" ile açılır. */
+
+[data-design="sade"] .content {
+  background:
+    radial-gradient(1100px 560px at 0% -8%, #dce6f5 0%, rgba(220, 230, 245, 0) 62%),
+    radial-gradient(900px 520px at 100% -6%, #ece4f6 0%, rgba(236, 228, 246, 0) 58%),
+    var(--bg);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-design="sade"]:not([data-theme="light"]) .content {
+    background: radial-gradient(1100px 560px at 0% -8%, #14213a 0%, rgba(20, 33, 58, 0) 62%), radial-gradient(900px 520px at 100% -6%, #221a35 0%, rgba(34, 26, 53, 0) 58%), var(--bg);
+  }
+}
+:root[data-design="sade"][data-theme="dark"] .content {
+  background: radial-gradient(1100px 560px at 0% -8%, #14213a 0%, rgba(20, 33, 58, 0) 62%), radial-gradient(900px 520px at 100% -6%, #221a35 0%, rgba(34, 26, 53, 0) 58%), var(--bg);
+}
+
+/* Kartlar zeminin üstünde süzülür: çizgi yok, yumuşak gölge */
+[data-design="sade"] .home .hcard, [data-design="sade"] .home .week-strip {
+  border: 0; box-shadow: 0 1px 2px rgba(20, 30, 60, .04), 0 10px 30px -14px rgba(20, 30, 60, .16);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-design="sade"]:not([data-theme="light"]) .home .hcard { box-shadow: none; }
+}
+[data-design="sade"] .home .hcard-head h3 > svg { display: none; }
+[data-design="sade"] .home .day-quote { display: none; }
+[data-design="sade"] .home .home-hello p svg { display: none; }
+[data-design="sade"] .home .day-chip { background: rgba(255, 255, 255, .7); border-color: transparent; backdrop-filter: blur(8px); }
+
+/* ---------- Yerleşim ---------- */
+.focus { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 8px; }
+.focus-hero { grid-column: 1 / -1; }
+.focus-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+@media (max-width: 1000px) { .focus { grid-template-columns: 1fr; } }
+
+/* ---------- Sıradaki ders: büyük, açık renkli, dersin renginden hafif ton ---------- */
+[data-design="sade"] .focus-hero .next-card:not(.empty) {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 40%); column-gap: 28px; row-gap: 6px; align-items: start; text-align: left;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--ev) 14%, var(--surface)), var(--surface) 70%);
+  color: var(--text); border: 0; border-radius: 24px; padding: 28px 30px; min-height: 0; width: 100%; max-width: none;
+  box-shadow: 0 1px 2px rgba(20, 30, 60, .04), 0 18px 40px -18px rgba(20, 30, 60, .22);
+}
+[data-design="sade"] .focus-hero .next-card:not(.empty) > * { grid-column: 1; }
+[data-design="sade"] .focus-hero .next-card:not(.empty):not(:has(.next-last)) { grid-template-columns: 1fr; }
+[data-design="sade"] .focus-hero .next-label { color: color-mix(in srgb, var(--ev) 70%, var(--text)); font-size: 15px; font-weight: 600; }
+[data-design="sade"] .focus-hero .next-title { font-size: clamp(30px, 3.6vw, 44px); font-weight: 700; letter-spacing: -0.03em; color: var(--text); }
+[data-design="sade"] .focus-hero .next-row { color: var(--text-2); font-size: 17px; }
+[data-design="sade"] .focus-hero .next-row svg { color: var(--muted); }
+[data-design="sade"] .focus-hero .next-card:not(.empty) > .next-last { grid-column: 2; grid-row: 1 / span 4; align-self: center; background: rgba(255, 255, 255, .65); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; color: var(--text); }
+[data-design="sade"] .focus-hero .next-last small { color: var(--muted); }
+[data-design="sade"] .focus-hero .next-btn { margin-top: 10px; justify-self: start; background: var(--text); color: var(--bg); }
+[data-design="sade"] .focus-hero .next-card.live .next-label { color: #d70015; }
+@media (prefers-color-scheme: dark) {
+  :root[data-design="sade"]:not([data-theme="light"]) .focus-hero .next-card:not(.empty) { background: linear-gradient(120deg, color-mix(in srgb, var(--ev) 22%, var(--surface)), var(--surface) 70%); }
+  :root[data-design="sade"]:not([data-theme="light"]) .focus-hero .next-last { background: rgba(255, 255, 255, .06); }
+}
+:root[data-design="sade"][data-theme="dark"] .focus-hero .next-card:not(.empty) { background: linear-gradient(120deg, color-mix(in srgb, var(--ev) 22%, var(--surface)), var(--surface) 70%); }
+:root[data-design="sade"][data-theme="dark"] .focus-hero .next-last { background: rgba(255, 255, 255, .06); }
+[data-design="sade"] .focus-hero .next-card.empty { border-radius: 24px; width: 100%; }
+
+/* ---------- Günün zaman çizelgesi ---------- */
+.day-card .hcard-head h3 { display: flex; align-items: baseline; gap: 10px; }
+.day-card .hcard-head h3 small { font-size: 14px; font-weight: 500; }
+[data-design="sade"] .day-card .week-strip { box-shadow: none; background: var(--surface-2); border: 0; margin-bottom: 14px; padding: 6px 2px; }
+[data-design="sade"] .day-card .wk-day b { width: 30px; height: 30px; font-size: 15px; }
+
+.day-tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; position: relative; }
+.day-tl::before { content: ''; position: absolute; left: 62px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--line); }
+.day-tl > li { display: grid; grid-template-columns: 50px minmax(0, 1fr); column-gap: 26px; align-items: start; position: relative; }
+.dt-time { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); padding-top: 12px; display: flex; flex-direction: column; line-height: 1.25; }
+.dt-time small { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.dt-ev::after { content: ''; position: absolute; left: 58px; top: 15px; width: 10px; height: 10px; border-radius: 50%; background: var(--ev); box-shadow: 0 0 0 3px var(--surface); }
+.dt-card { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+  border: 0; border-radius: 14px; padding: 11px 14px; background: color-mix(in srgb, var(--ev) 8%, var(--surface-2)); transition: background .15s, transform .15s; }
+.dt-card:hover { background: color-mix(in srgb, var(--ev) 14%, var(--surface-2)); }
+.dt-card:active { transform: scale(.99); }
+.dt-main { display: flex; flex-direction: column; min-width: 0; }
+.dt-main b { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-main small { font-size: 13px; color: var(--muted); }
+.dt-main em { font-style: normal; font-size: 14px; color: var(--text-2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-ev.past .dt-main b, .dt-ev.past .dt-time { color: var(--text-2); }
+.dt-ev.off .dt-card { opacity: .55; }
+.dt-ev.off .dt-main b { text-decoration: line-through; }
+.dt-tag { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.dt-tag.ok { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; background: var(--success); color: #fff; }
+.dt-tag.wait { background: var(--warn-soft); color: var(--warn); }
+.dt-tag.live { background: #d70015; color: #fff; }
+.dt-progress { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--ev) 18%, transparent); overflow: hidden; }
+.dt-progress i { display: block; height: 100%; background: var(--ev); border-radius: 4px; }
+.dt-now { align-items: center !important; }
+.dt-now .dt-time { padding-top: 0; color: #d70015; font-size: 12.5px; }
+.dt-now .dt-line { height: 2px; background: #d70015; border-radius: 2px; position: relative; }
+.dt-now .dt-line::before { content: ''; position: absolute; left: -18px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #d70015; }
+.dt-gap .dt-time { color: var(--muted); font-weight: 500; }
+.dt-gap .free-chip { width: 100%; display: flex; align-items: center; gap: 10px; justify-content: flex-start; border: 1.5px dashed var(--line-strong); background: none; border-radius: 14px; padding: 9px 14px; color: var(--muted); font: inherit; cursor: pointer; }
+.dt-gap .free-chip b { font-weight: 500; font-size: 14px; color: var(--text-2); }
+.dt-gap .free-chip small { font-size: 13px; flex: 1; }
+.dt-gap .free-chip:hover { border-color: var(--primary); color: var(--primary); }
+.dt-empty { padding: 8px 0 8px 76px; }
+
+/* Diğer kartlar */
+.home-more { display: flex; align-items: center; gap: 8px; margin: 22px auto 0; border: 0; border-radius: 999px; padding: 10px 18px; font: inherit; font-weight: 500; color: var(--text-2); background: rgba(255, 255, 255, .7); backdrop-filter: blur(8px); cursor: pointer; box-shadow: 0 1px 2px rgba(20, 30, 60, .06); }
+.home-more:hover { color: var(--text); }
+.focus ~ .home-grid { margin-top: 18px; }
+.focus ~ .home-edit { margin: 14px auto 0; display: flex; }
+
+/* ---------- Telefon ---------- */
+@media (max-width: 720px) {
+  .focus { gap: 14px; }
+  .focus-side { gap: 14px; }
+  [data-design="sade"] .focus-hero .next-card:not(.empty) { grid-template-columns: 1fr; padding: 22px 20px; border-radius: 22px; }
+  [data-design="sade"] .focus-hero .next-card:not(.empty) > .next-last { grid-column: 1; grid-row: auto; margin-top: 6px; }
+  [data-design="sade"] .focus-hero .next-title { font-size: 30px; }
+  .day-tl::before { left: 52px; }
+  .day-tl > li { grid-template-columns: 42px minmax(0, 1fr); column-gap: 22px; }
+  .dt-ev::after { left: 48px; }
+  .dt-now .dt-line::before { left: -16px; }
+  .dt-empty { padding-left: 64px; }
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-design="sade"]:not([data-theme="light"]) .home .day-chip, :root[data-design="sade"]:not([data-theme="light"]) .home-more { background: rgba(255, 255, 255, .08); color: var(--text); }
+}
+:root[data-design="sade"][data-theme="dark"] .home .day-chip, :root[data-design="sade"][data-theme="dark"] .home-more { background: rgba(255, 255, 255, .08); color: var(--text); }

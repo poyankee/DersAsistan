@@ -1,13 +1,13 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MemoEditor, MemosBox, MiniMonth, TasksBox, UpcomingBox, dayWord } from './HomeExtras'
-import { ArrowRight, BarChart3, Bell, BellRing, BookOpen, CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, FileText, GraduationCap, Layers, ListTodo, Moon, Play, Plus, Search, Settings, SlidersHorizontal, Sun, Sunrise, Timer, Users, Zap } from 'lucide-react'
+import { ArrowRight, BarChart3, Bell, BellRing, BookOpen, CalendarDays, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, FileText, GraduationCap, Layers, ListTodo, Moon, Play, Plus, Search, Settings, SlidersHorizontal, Sun, Sunrise, Timer, Users, Zap } from 'lucide-react'
 import type { OpenEvent } from '../App'
 import type { Exam, Memo, Task } from '../lib/types'
 import { eventColor, eventTitle, setData, useData, lessonName } from '../lib/store'
-import { addDays, formatDMY, formatLong, nowHM, toMinutes, todayISO } from '../lib/date'
+import { addDays, formatDMY, formatLong, monthLabel, nowHM, toMinutes, todayISO } from '../lib/date'
 import { upcomingBills } from '../lib/bills'
 import { isOff } from '../lib/status'
-import { uid } from '../lib/util'
+import { money, uid } from '../lib/util'
 import SyncBadge from './SyncBadge'
 import { HomeCardsEditor, homeOrder, type HomeCard } from './HomeCards'
 import Modal from './Modal'
@@ -17,6 +17,8 @@ import { AlertsBox, CountdownBox, FreeBox, PendingBox, WeekBox, quoteOfDay } fro
 import { happened } from '../lib/status'
 import { pendingLogs } from '../lib/lessonLog'
 import { useScene } from '../lib/useScene'
+import DayTimeline from './DayTimeline'
+import { getPref, setPref } from '../lib/prefs'
 import { sceneSetting } from '../lib/scenes'
 
 /** Saate göre selamlama: 05–12 günaydın, 12–18 iyi günler, 18–22 iyi akşamlar, 22–05 iyi geceler */
@@ -25,6 +27,12 @@ function greeting(min: number) {
   if (min >= 12 * 60 && min < 18 * 60) return { text: 'İyi günler', Icon: Sun }
   if (min >= 18 * 60 && min < 22 * 60) return { text: 'İyi akşamlar', Icon: Moon }
   return { text: 'İyi geceler', Icon: Moon }
+}
+
+/** Halkanın ortası: 45 → "45" dk, 110 → "1:50" saat */
+function ringTime(mins: number) {
+  const m = Math.max(0, Math.round(mins))
+  return m < 60 ? { big: String(m), unit: 'dk' } : { big: `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, unit: 'saat' }
 }
 
 function relative(mins: number) {
@@ -36,6 +44,8 @@ function relative(mins: number) {
 
 
 const WEEK_DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
+
+const FOCUS_CARDS: HomeCard[] = ['lessons', 'next', 'pending', 'tasks', 'free', 'alerts']
 
 /** Sade tema: haftanın günleri şeridi (dokununca o güne geçer; oklar bir gün ileri/geri gider) */
 function WeekStrip({ day, today, onPick, hasLesson }: { day: string; today: string; onPick: (d: string) => void; hasLesson: (d: string) => boolean }) {
@@ -117,6 +127,16 @@ export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, o
   const todayDone = todayAll.filter((e) => happened(e, today, nowHM())).length
   const pendingCount = pendingLogs(data, today, nowHM(), 7).length
   const tasksToday = data.tasks.filter((t) => !t.done && t.due && t.due <= today).length
+  // Sıradaki derse kalan süre halkası: 6 saatten az kaldıkça dolar; ders sürerken geçen süreyi gösterir
+  const ring = !hero ? null : hero === ongoing
+    ? { p: (now - toMinutes(hero.start)) / Math.max(1, toMinutes(hero.end) - toMinutes(hero.start)), big: ringTime(toMinutes(hero.end) - now).big, small: `${ringTime(toMinutes(hero.end) - now).unit} kaldı` }
+    : hero.date === today
+      ? { p: 1 - Math.min(1, (toMinutes(hero.start) - now) / 360), big: ringTime(toMinutes(hero.start) - now).big, small: `${ringTime(toMinutes(hero.start) - now).unit} kaldı` }
+      : { p: 0, big: dayWord(hero.date, today), small: hero.start }
+  // Bu ayın özel ders kazancı (yapılan dersler)
+  const ym = today.slice(0, 7)
+  const monthEarned = data.events.filter((e) => e.kind === 'ozel' && e.date.slice(0, 7) === ym && happened(e, today, nowHM())).reduce((a, e) => a + (e.fee ?? 0), 0)
+  const weekCount = data.events.filter((e) => !isOff(e) && e.kind !== 'diger' && e.date >= addDays(today, -((new Date(today + 'T12:00:00').getDay() + 6) % 7)) && e.date <= addDays(today, 6 - ((new Date(today + 'T12:00:00').getDay() + 6) % 7))).length
 
   // Bildirimler: ödeme bekleyen dersler, gecikmiş ödemelerim, gecikmiş görevler
   const lateBills = useMemo(() => upcomingBills(data, today, 0).filter((r) => r.state === 'late' || r.due === today), [data, today])
@@ -134,6 +154,23 @@ export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, o
   }
 
   // Ana sayfa kartları: kullanıcının seçtiği sırayla ve gizlenenler hariç çizilir
+  // Sade ana sayfa: sıradaki ders, günün çizelgesi, ders defteri ve görevler hep görünür; diğer kartlar istenince açılır
+  const visible = homeOrder(data.settings)
+  const rest = visible.filter((id) => !FOCUS_CARDS.includes(id))
+  const [more, setMore] = useState(() => getPref<string>('home-more', '0') === '1')
+  const toggleMore = () => {
+    setPref('home-more', more ? '0' : '1')
+    setMore(!more)
+  }
+
+  const inboxExtra = (reminderCount > 0 || lateBills.length > 0 || lateTasks.length > 0) && (
+    <div className="inbox-rows">
+      {reminderCount > 0 && <button className="inbox-row pay" onClick={onReminders}><BellRing size={17} /><span><b>{reminderCount} dersin ödemesi bekleniyor</b><small>Alındı olarak işaretle</small></span><ChevronRight size={16} /></button>}
+      {lateBills.length > 0 && <button className="inbox-row bill" onClick={goBills}><Bell size={17} /><span><b>{lateBills.length === 1 ? `${lateBills[0].bill.name} ödemesi` : `${lateBills.length} ödeme`} {lateBills.some((r) => r.state === 'late') ? 'gecikti' : 'bugün ödenecek'}</b><small>Ödemelerim</small></span><ChevronRight size={16} /></button>}
+      {lateTasks.length > 0 && <button className="inbox-row task" onClick={goTasks}><ListTodo size={17} /><span><b>{lateTasks.length} görev gecikti</b><small>{lateTasks[0].title}</small></span><ChevronRight size={16} /></button>}
+    </div>
+  )
+
   const cards: Record<HomeCard, ReactNode> = {
     lessons: (
         <section className="hcard lessons-card">
@@ -176,6 +213,7 @@ export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, o
     ),
     next: hero ? (
           <button className={'hcard next-card' + (hero === ongoing ? ' live' : '')} style={{ ['--ev' as string]: eventColor(data, hero) }} onClick={() => openEvent(hero)}>
+            {ring && <span className="next-ring" style={{ ['--p' as string]: `${Math.round(Math.max(0.04, ring.p) * 100)}%` }}><b>{ring.big}<small>{ring.small}</small></b></span>}
             <span className="next-label">{hero === ongoing ? <><span className="pulse" /> Şu an</> : <><Clock size={18} /> Sıradaki Ders</>}</span>
             <b className="next-title">{lessonName(data, hero, true)}</b>
             <span className="next-row"><CalendarDays size={16} /> {dayWord(hero.date, today)}, {hero.start} – {hero.end}</span>
@@ -251,28 +289,55 @@ export default function TodayPage({ goBook, openEvent, goCalendar, goSettings, o
       </div>
 
       {sade ? (
-        <div className="home-week">
-          <div className="hw-top">
-            <b>{formatLong(day)}</b>
-            {day !== today && <button className="btn small" onClick={() => setDay(today)}>Bugüne dön</button>}
+        <>
+          <div className="focus">
+            <div className="focus-hero">{cards.next}</div>
+            <section className="hcard lessons-card day-card">
+              <div className="hcard-head">
+                <h3>{day === today ? 'Bugün' : dayWord(day, today)} <small className="muted">{formatLong(day)}</small></h3>
+                {dayLessons > 0 && <span className="count-pill ok">{dayDone}/{dayLessons} tamam</span>}
+                <span className="spacer" />
+                {day !== today && <button className="btn small" onClick={() => setDay(today)}>Bugüne dön</button>}
+                <button className="link-head" onClick={() => goCalendar(day)}>Takvim <ArrowRight size={15} /></button>
+              </div>
+              <WeekStrip day={day} today={today} onPick={setDay} hasLesson={(x) => data.events.some((e) => e.date === x && !isOff(e))} />
+              <DayTimeline day={day} openEvent={openEvent} onNew={(d, a, b) => onNewEvent(d, a, b)} />
+            </section>
+            <div className="focus-side">
+              <div className="stat-row">
+                <div className="stat-tile"><small>{day === today ? 'Bugün' : dayWord(day, today)}</small><b>{dayDone} / {dayLessons}</b><em>ders tamam</em></div>
+                {data.students.length > 0
+                  ? <button className="stat-tile" onClick={goReports}><small>{monthLabel(today).split(' ')[0]} kazancı</small><b>{money(monthEarned, data.settings.currency)}</b><em>yapılan özel dersler</em></button>
+                  : <div className="stat-tile"><small>Bu hafta</small><b>{weekCount}</b><em>ders</em></div>}
+              </div>
+              <PendingBox openEvent={openEvent} goBook={goBook} title="Bekleyenler" extra={inboxExtra} />
+              {visible.includes('tasks') && cards.tasks}
+            </div>
           </div>
-          <WeekStrip day={day} today={today} onPick={setDay} hasLesson={(x) => data.events.some((e) => e.date === x && !isOff(e))} />
-        </div>
+          {rest.length > 0 && (
+            <button className="home-more" onClick={toggleMore} aria-expanded={more}>
+              {more ? <ChevronUp size={16} /> : <ChevronDown size={16} />} {more ? 'Diğer kartları gizle' : `Diğer kartlar (${rest.length})`}
+            </button>
+          )}
+          {more && <div className="home-grid">{rest.map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}</div>}
+          <button className="home-edit" onClick={() => setEditCards(true)}><SlidersHorizontal size={15} /> Ana sayfayı düzenle</button>
+        </>
       ) : (
-      <div className="home-date">
-        <CalendarDays size={22} />
-        <b>{formatLong(day)}</b>
-        <span className="spacer" />
-        <button className="icon-btn" onClick={() => setDay(addDays(day, -1))} aria-label="Önceki gün"><ChevronLeft size={20} /></button>
-        <button className={'btn small' + (day === today ? ' ghost' : '')} onClick={() => setDay(today)}>Bugün</button>
-        <button className="icon-btn" onClick={() => setDay(addDays(day, 1))} aria-label="Sonraki gün"><ChevronRight size={20} /></button>
-      </div>
+        <>
+          <div className="home-date">
+            <CalendarDays size={22} />
+            <b>{formatLong(day)}</b>
+            <span className="spacer" />
+            <button className="icon-btn" onClick={() => setDay(addDays(day, -1))} aria-label="Önceki gün"><ChevronLeft size={20} /></button>
+            <button className={'btn small' + (day === today ? ' ghost' : '')} onClick={() => setDay(today)}>Bugün</button>
+            <button className="icon-btn" onClick={() => setDay(addDays(day, 1))} aria-label="Sonraki gün"><ChevronRight size={20} /></button>
+          </div>
+          <div className="home-grid">
+            {visible.map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}
+            <button className="home-edit" onClick={() => setEditCards(true)}><SlidersHorizontal size={15} /> Ana sayfayı düzenle</button>
+          </div>
+        </>
       )}
-
-      <div className="home-grid">
-        {homeOrder(data.settings).map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}
-        <button className="home-edit" onClick={() => setEditCards(true)}><SlidersHorizontal size={15} /> Ana sayfayı düzenle</button>
-      </div>
 
       {findFree && <FreeSlotsModal from={day} onPick={(d, a, b) => { setFindFree(false); onNewEvent(d, a, b) }} onClose={() => setFindFree(false)} />}
       {editCards && <Modal title="Ana sayfayı düzenle" onClose={() => setEditCards(false)}><HomeCardsEditor /></Modal>}

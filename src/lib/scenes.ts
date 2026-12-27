@@ -3,8 +3,8 @@ export type SceneId = 'gunbatimi' | 'sonbahar' | 'orman' | 'kis' | 'cayir' | 'la
 /** 'sade': manzarasız, DESIGN.md'deki (Apple tarzı) sade görünüm */
 export type SceneSetting = SceneId | 'otomatik' | 'klasik' | 'sade'
 
-/** Sade temanın tek vurgu rengi (Action Blue #0066cc) */
-export const SADE_ACCENT = { h: 210, s: 100, l: 40, h2: 210 }
+/** Cam (eski adıyla Sade) temanın vurgu rengi: mavi → mor */
+export const SADE_ACCENT = { h: 228, s: 91, l: 63, h2: 262 }
 
 export interface SceneDef {
   id: SceneId

@@ -34,7 +34,7 @@ const seed = () => {
   localStorage.setItem('ders-asistan-v1', JSON.stringify(d))
 }
 
-const shots = [['bugun', null], ['takvim', 'Takvim'], ['ogrenciler', 'Öğrenciler'], ['defter', 'Ders Defteri'], ['ayarlar', 'Ayarlar']]
+const shots = [['bugun', null], ['takvim', 'Takvim'], ['ogrenciler', 'Öğrenciler'], ['defter', 'Öğrenciler', 'Defter'], ['para', 'Para'], ['ayarlar', 'Ayarlar']]
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1280, height: 860 } })
 await page.clock.install({ time: new Date('2026-11-16T12:00:00') })
@@ -42,13 +42,14 @@ await page.goto(BASE)
 await page.getByRole('button', { name: 'Başlayalım' }).click()
 await page.evaluate(seed)
 await page.reload()
-await page.waitForSelector('.home-grid')
+await page.waitForSelector('.home-edit')
 await page.evaluate(() => document.getElementById('splash')?.remove())
 mkdirSync(DIR, { recursive: true })
 mkdirSync(OUT, { recursive: true })
 let failed = 0
-for (const [name, nav] of shots) {
+for (const [name, nav, sub] of shots) {
   if (nav) await page.locator(`.side-nav button[title="${nav}"]`).first().click()
+  if (sub) await page.locator('.subnav button', { hasText: sub }).click()
   await page.waitForTimeout(600)
   const buf = await page.screenshot({ animations: 'disabled' })
   const ref = new URL(`${name}.png`, DIR)

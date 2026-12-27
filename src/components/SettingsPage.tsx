@@ -1,7 +1,7 @@
 import { takeIntent } from '../lib/intents'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { backupShareState, setBackupReminder, shareBackup } from '../lib/backupReminder'
-import { Bell, Share2, CalendarDays, ChevronLeft, ChevronRight, Database, Download, LayoutDashboard, LifeBuoy, Lock, Palette, RefreshCw, Sparkles, Upload, type LucideIcon } from 'lucide-react'
+import { Share2, CalendarDays, ChevronLeft, ChevronRight, Download, LayoutDashboard, LifeBuoy, Lock, Palette, RefreshCw, Upload, type LucideIcon } from 'lucide-react'
 import { decryptText, encryptText, isEncrypted } from '../lib/crypto'
 import { APP_VERSION } from '../lib/version'
 import { emptyData, normalize, saveGroup, setData, useData } from '../lib/store'
@@ -15,7 +15,9 @@ import SyncPanel from './SyncPanel'
 import { PALETTE, downloadFile } from '../lib/util'
 import { AppearancePanel, AutoBackupStatus, CategoriesPanel, ChangelogPanel, ErrorPanel, HelpPanel, HolidaysPanel, LockPanel, MenuPanel, NotifyPanel, TrashPanel } from './SettingsPanels'
 
-type Section = 'genel' | 'duzen' | 'dersler' | 'bildirim' | 'hesap' | 'yedek' | 'guncelleme' | 'yardim'
+type Part = 'genel' | 'duzen' | 'dersler' | 'bildirim' | 'hesap' | 'yedek' | 'guncelleme' | 'yardim'
+/** Ayarlar 4 grupta: her grup birkaç bölümü alt alta gösterir */
+type Section = 'gorunum' | 'program' | 'hesap' | 'yardim'
 
 /** Ayarlar: solda bölümler, sağda seçilen bölüm (telefonda önce liste, dokununca bölüm) */
 export default function SettingsPage() {
@@ -23,7 +25,7 @@ export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [icsOpen, setIcsOpen] = useState(false)
   // Masaüstünde ilk bölüm açık gelir; telefonda önce bölüm listesi görünür
-  const [section, setSection] = useState<Section | null>(() => (takeIntent('account') ? 'hesap' : window.matchMedia('(max-width: 720px)').matches ? null : 'genel'))
+  const [section, setSection] = useState<Section | null>(() => (takeIntent('account') ? 'hesap' : window.matchMedia('(max-width: 720px)').matches ? null : 'gorunum'))
   const pick = (x: Section | null) => {
     setSection(x)
     document.querySelector('.content')?.scrollTo({ top: 0 })
@@ -64,21 +66,17 @@ export default function SettingsPage() {
     }
   }
 
-  const SECTIONS: { id: Section; label: string; desc: string; icon: LucideIcon }[] = [
-    { id: 'genel', label: 'Görünüm ve genel', desc: 'Ad, tema, açık / koyu, yazı boyutu, uygulama kilidi', icon: Palette },
-    { id: 'duzen', label: 'Menü ve ana sayfa', desc: 'Menü sırası, ana sayfa kartları', icon: LayoutDashboard },
-    { id: 'dersler', label: 'Dersler ve takvim', desc: 'Kurum sınıfları, çalışma saatleri, zil saatleri, tatiller, kategoriler', icon: CalendarDays },
-    { id: 'bildirim', label: 'Bildirimler', desc: 'Ders öncesi ve günlük hatırlatmalar', icon: Bell },
-    { id: 'hesap', label: 'Hesap ve eşitleme', desc: 'Telefon ↔ tablet eşitleme', icon: RefreshCw },
-    { id: 'yedek', label: 'Yedek ve veri', desc: 'Yedek al / geri yükle, Google Takvim, çöp kutusu', icon: Database },
-    { id: 'guncelleme', label: 'Güncellemeler', desc: `Sürüm ${APP_VERSION}, yenilikler`, icon: Sparkles },
-    { id: 'yardim', label: 'Yardım', desc: 'Kılavuz, hata kaydı', icon: LifeBuoy },
+  const SECTIONS: { id: Section; label: string; desc: string; icon: LucideIcon; parts: Part[] }[] = [
+    { id: 'gorunum', label: 'Görünüm', desc: 'Ad, tema, yazı boyutu, kilit, menü ve ana sayfa', icon: Palette, parts: ['genel', 'duzen'] },
+    { id: 'program', label: 'Ders ve program', desc: 'Sınıflar, çalışma ve zil saatleri, tatiller, bildirimler', icon: CalendarDays, parts: ['dersler', 'bildirim'] },
+    { id: 'hesap', label: 'Hesap ve yedek', desc: 'Eşitleme, yedek, Google Takvim, çöp kutusu', icon: RefreshCw, parts: ['hesap', 'yedek'] },
+    { id: 'yardim', label: 'Yardım ve güncelleme', desc: `Sürüm ${APP_VERSION}, yenilikler, kılavuz`, icon: LifeBuoy, parts: ['guncelleme', 'yardim'] },
   ]
   const cur = SECTIONS.find((x) => x.id === section)
 
-  const content: Record<Section, JSX.Element> = {
+  const content: Record<Part, JSX.Element> = {
     genel: <><AppearancePanel /><LockPanel /></>,
-    duzen: <><MenuPanel /><section className="panel"><h3 className="row-title"><LayoutDashboard size={18} /> Ana sayfa kartları</h3><HomeCardsEditor /></section></>,
+    duzen: <><h4 className="part-sep">Menü ve ana sayfa</h4><MenuPanel /><section className="panel"><h3 className="row-title"><LayoutDashboard size={18} /> Ana sayfa kartları</h3><HomeCardsEditor /></section></>,
     dersler: (
       <>
         <section className="panel">
@@ -141,10 +139,11 @@ export default function SettingsPage() {
         <CategoriesPanel />
       </>
     ),
-    bildirim: <NotifyPanel />,
+    bildirim: <><h4 className="part-sep">Bildirimler</h4><NotifyPanel /></>,
     hesap: <SyncPanel />,
     yedek: (
       <>
+        <h4 className="part-sep">Yedek ve veri</h4>
         <section className="panel">
           <h3>Yedekleme</h3>
           <p className="muted small">
@@ -182,7 +181,7 @@ export default function SettingsPage() {
       </>
     ),
     guncelleme: <><UpdatePanel /><ChangelogPanel /></>,
-    yardim: <><HelpPanel /><ErrorPanel /></>,
+    yardim: <><h4 className="part-sep">Yardım</h4><HelpPanel /><ErrorPanel /></>,
   }
 
   return (
@@ -206,7 +205,7 @@ export default function SettingsPage() {
               <h3><cur.icon size={20} /> {cur.label}</h3>
             </div>
           )}
-          {section && content[section]}
+          {cur && cur.parts.map((p) => <Fragment key={p}>{content[p]}</Fragment>)}
         </div>
       </div>
     </div>

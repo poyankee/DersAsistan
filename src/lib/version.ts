@@ -1,5 +1,5 @@
 /** Uygulama sürümü ve "bu sürümde neler değişti" listesi (Ayarlar → Yenilikler) */
-export const APP_VERSION = '0.31'
+export const APP_VERSION = '0.32'
 
 /** Bu arayüz paketinin derleme numarası (yerelde 0) */
 export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
@@ -12,6 +12,17 @@ export const BUILD: number = typeof __BUILD__ === 'number' ? __BUILD__ : 0
 export const NATIVE_LEVEL = 4
 
 export const CHANGELOG: { version: string; items: string[] }[] = [
+  {
+    version: '0.32',
+    items: [
+      'PIN artık her girişte sorulmaz: Ayarlar → Görünüm → Uygulama kilidi\'nden süre seçin (her seferinde, 5 dk, 15 dk, 1 saat, 4 saat; varsayılan 15 dk)',
+      'PIN kilidinde deneme sınırı: 5 yanlıştan sonra bekleme süresi başlar',
+      'iPhone: klavye açılınca ödeme ve diğer pencereler klavyenin altında kalmaz',
+      'iPhone: sayfa aşağı çekilince üstte boşluk açılmaz',
+      'iPhone: HTML gibi içinde kod çalışabilecek ekler açılmaz, indirilir',
+      'Yardım metinleri yeni menüye göre güncellendi',
+    ],
+  },
   {
     version: '0.31',
     items: [

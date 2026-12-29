@@ -311,6 +311,8 @@ export interface Settings {
   notify?: NotifySettings
   /** Uygulama kilidi (PIN özeti) */
   lock?: { salt: string; hash: string }
+  /** PIN kaç dakika arka planda / kapalı kaldıktan sonra sorulsun (0 = her seferinde; varsayılan 15) */
+  lockAfter?: number
   /** Ana renk (tema vurgusu) */
   accent?: string
   /** Manzaralı tema (klasik = eski renkli görünüm) */

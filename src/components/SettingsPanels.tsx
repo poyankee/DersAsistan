@@ -272,28 +272,39 @@ export function LockPanel() {
   return (
     <section className="panel">
       <h3 className="row-title"><KeyRound size={18} /> Uygulama kilidi</h3>
-      <p className="muted small">Uygulama açılırken ve bir dakikadan uzun arka planda kaldıktan sonra PIN sorulur. Telefonunuzu başkası eline aldığında öğrenci ve ücret bilgileri görünmez.</p>
+      <p className="muted small">Uygulama seçtiğiniz süreden uzun kapalı ya da arka planda kaldıktan sonra açılırken PIN sorulur. Telefonunuzu başkası eline aldığında öğrenci ve ücret bilgileri görünmez.</p>
       <div className="row wrap">
         <button className="btn" onClick={setPin}>{on ? 'PIN\'i değiştir' : 'PIN belirle'}</button>
         {on && <button className="btn danger" onClick={() => confirm('Uygulama kilidi kapatılsın mı?') && setSettings({ lock: undefined })}>Kilidi kapat</button>}
       </div>
+      {on && (
+        <div className="field" style={{ marginTop: 12 }}>
+          <span>PIN ne zaman sorulsun?</span>
+          <div className="chips">
+            {([[0, 'Her seferinde'], [5, '5 dk sonra'], [15, '15 dk sonra'], [60, '1 saat sonra'], [240, '4 saat sonra']] as const).map(([v, l]) => (
+              <button key={v} className={'chip' + ((data.settings.lockAfter ?? 15) === v ? ' sel' : '')} onClick={() => setSettings({ lockAfter: v })}>{l}</button>
+            ))}
+          </div>
+          <small className="muted">Uygulamadan çıkıp bu süre dolmadan dönerseniz PIN sorulmaz.</small>
+        </div>
+      )}
     </section>
   )
 }
 
 const GUIDE: [string, string][] = [
-  ['Telefon ve tableti eşitlemek', 'Ayarlar → Hesap ve eşitleme. Telefonda hesap oluşturun (size bir kurtarma anahtarı verilir, kağıda yazın), tablette aynı kullanıcı adı ve parolayla giriş yapın. Değişiklikler birkaç saniyede öteki cihaza geçer; veriler cihazda uçtan uca şifrelenir. Parolayı unutursanız giriş ekranındaki "Parolamı unuttum" ile kurtarma anahtarını kullanın.'],
-  ['Menü düzeni', 'Ayarlar → Menü düzeni: sayfaların sırasını oklarla değiştirin, kullanmadıklarınızı gizleyin. Telefonda ilk 4 sayfa alt menüde, gerisi "Menü"de.'],
-  ['Gelirler ve giderler', 'Ödemeler → Ödemelerim (kira, kart, fatura) ve Gelirlerim (maaş, kurum ödemesi, ek gelirler). Her ay, 2 ayda bir, yılda bir ya da tek seferlik olabilir; bir aya birden fazla ödeme yazılabilir (ör. kurumdan 5\'i ve 15\'i).'],
+  ['Telefon ve tableti eşitlemek', 'Ayarlar → Hesap ve yedek. Telefonda hesap oluşturun (size bir kurtarma anahtarı verilir, kağıda yazın), tablette aynı kullanıcı adı ve parolayla giriş yapın. Değişiklikler birkaç saniyede öteki cihaza geçer; veriler cihazda uçtan uca şifrelenir. Parolayı unutursanız giriş ekranındaki "Parolamı unuttum" ile kurtarma anahtarını kullanın.'],
+  ['Menü düzeni', 'Menüde 5 bölüm var: Bugün, Takvim, Öğrenciler (Özel ders · Sınıflar · Defter · Rapor), Para (Giderler · Gelirler · Alacaklar · Rapor) ve Görevler. Sırasını Ayarlar → Görünüm → Menü ve ana sayfa\'dan değiştirebilirsiniz. Ayarlar telefonda sağ üstteki dairede.'],
+  ['Gelirler ve giderler', 'Para → Giderler (kira, kart, fatura) ve Gelirler (maaş, kurum ödemesi, ek gelirler). Her ay, 2 ayda bir, yılda bir ya da tek seferlik olabilir; bir aya birden fazla ödeme yazılabilir (ör. kurumdan 5\'i ve 15\'i).'],
   ['Tema değiştirmek', 'Ayarlar → Görünüm → Tema: Gün batımı, Sonbahar, Orman, Kış, Çayır, Lavanta, Gece ya da "Mevsime göre". Açık / koyu da aynı yerde.'],
-  ['Ders Defteri', 'Menüde Ders Defteri: biten derslerin konusunu yazın. Yazmaya gerek yoksa ✕ ile listeden kaldırın; bir sınıf ya da öğrenci için hiç sorulmasın istiyorsanız zil düğmesine dokunun.'],
+  ['Ders Defteri', 'Öğrenciler → Defter (ya da Bugün\'deki Bekleyenler kutusu): biten derslerin konusunu yazın. Yazmaya gerek yoksa ✕ ile listeden kaldırın; bir sınıf ya da öğrenci için hiç sorulmasın istiyorsanız zil düğmesine dokunun.'],
   ['Geri almak', 'Bir şeyi kaydettikten sonra altta çıkan "Geri al"a dokunun. Klavyede Ctrl+Z son değişikliği geri alır. Silinen kayıtlar ayrıca 30 gün Ayarlar → Çöp kutusu\'nda durur.'],
-  ['Gider/gelir kategorileri', 'Ödemeler → kaleme dokunun → Kategori. Seçmezseniz addan tahmin edilir (ör. "Elektrik" → Fatura). Dağılım Ödemelerim\'in özetinde, aylık tablo Raporlar → Gelir–gider\'de.'],
+  ['Gider/gelir kategorileri', 'Para → kaleme dokunun → Kategori. Seçmezseniz addan tahmin edilir (ör. "Elektrik" → Fatura). Dağılım Giderler\'in özetinde, aylık tablo Para → Rapor → Gelir–gider\'de.'],
   ['Güncellemeler', 'Yeni sürümler kendiliğinden indirilir; ekranın altında "Yeni sürüm hazır" çıkınca "Yeniden başlat"a dokunun. APK aramanıza gerek yok.'],
   ['Kurum programını yüklemek', 'Takvim → sağ üstteki ⋯ → "Kurum programını yükle". Aynı dosyayı tekrar yükleseniz de dersler çiftlenmez; değişen günler ayrıca gösterilir.'],
-  ['Ders eklemek', '"+" düğmesi → Etkinlik. Özel ders için öğrenciyi, kendi işleriniz için "Kişisel"i seçin. "Her hafta tekrarla" ile dönemlik ders oluşturulur.'],
+  ['Ders eklemek', '"+" düğmesi → Ders / etkinlik. Özel ders için öğrenciyi, kendi işleriniz için "Kişisel"i seçin. "Her hafta tekrarla" ile dönemlik ders oluşturulur.'],
   ['Dersi taşımak', 'Takvimde derse basılı tutup sürükleyin. Alt kenarından çekerek süresini değiştirin. Her taşımadan sonra "Geri al" çıkar.'],
-  ['Ne yaptığınızı yazmak', 'Öğrenciler → öğrenciye (ya da Kurum sınıfları → sınıfa) dokunun → Dersler sekmesi. Tarih bugün gelir; değiştirebilirsiniz.'],
+  ['Ne yaptığınızı yazmak', 'Öğrenciler → öğrenciye (ya da Öğrenciler → Sınıflar → sınıfa) dokunun → Dersler sekmesi. Tarih bugün gelir; değiştirebilirsiniz.'],
   ['Ücret ve ödemeler', 'İptal edilmeyen her ders bitince öğrencinin hesabına yazılır. Öğrenci dosyası → Ödeme işlemleri\'nden ödeme alın. Yapılmayan dersi takvimden "İptal et" ile işaretleyin.'],
   ['Telafi', 'İptal ettiğiniz derse dokunun → "Telafi planla". Boş saatleriniz listelenir.'],
   ['Arama', 'Bugün ekranındaki büyüteç: öğrenci, sınıf, konu ve ödevlerde arar.'],

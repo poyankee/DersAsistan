@@ -20,6 +20,7 @@ import { SADE_ACCENT, sceneSetting } from './lib/scenes'
 import Landscape from './components/Landscape'
 import SearchModal from './components/SearchModal'
 import LockScreen from './components/LockScreen'
+import { lastSeen, markSeen, needsPin } from './lib/lock'
 import Intro from './components/Intro'
 import { requestIntent } from './lib/intents'
 import { maybeRemindBackup } from './lib/backupReminder'
@@ -166,8 +167,11 @@ export default function App() {
     setPrefJson('da-splash', { scene: scene?.id ?? (sade ? 'sade' : 'gunbatimi'), h: a.h, s: a.s, l: a.l, dark: theme === 'dark' ? true : theme === 'light' ? false : 'auto' })
   }, [data.settings.theme, data.settings.fontScale, data.settings.accent, data.settings.scene, scene])
 
-  // Uygulama kilidi: açılışta ve 1 dakikadan uzun arka planda kaldıktan sonra
-  const [locked, setLocked] = useState(() => !!data.settings.lock)
+  // Uygulama kilidi: seçilen süreden (varsayılan 15 dk) uzun kapalı / arka planda kaldıktan sonra PIN sorulur
+  const [locked, setLocked] = useState(() => !!data.settings.lock && needsPin(lastSeen(), data.settings.lockAfter))
+  // Kilit ekranı açıkken "son kullanım" yenilenmez (yoksa uygulamayı kapatıp açan biri PIN'i atlayabilirdi)
+  const lockedRef = useRef(locked)
+  lockedRef.current = locked
   // Ctrl+Z (Mac'te Cmd+Z): son değişikliği geri al. Yazı alanındayken tarayıcının kendi geri alması çalışır.
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -184,11 +188,21 @@ export default function App() {
   useEffect(() => {
     let hiddenAt = 0
     const h = () => {
-      if (document.hidden) hiddenAt = Date.now()
-      else if (hiddenAt && Date.now() - hiddenAt > 60_000 && getData().settings.lock) setLocked(true)
+      const s = getData().settings
+      if (document.hidden) {
+        hiddenAt = Date.now()
+        if (!lockedRef.current) markSeen()
+      } else if (hiddenAt && s.lock && needsPin(hiddenAt, s.lockAfter)) setLocked(true)
+    }
+    const bye = () => {
+      if (!lockedRef.current) markSeen()
     }
     document.addEventListener('visibilitychange', h)
-    return () => document.removeEventListener('visibilitychange', h)
+    window.addEventListener('pagehide', bye)
+    return () => {
+      document.removeEventListener('visibilitychange', h)
+      window.removeEventListener('pagehide', bye)
+    }
   }, [])
 
   // Bildirimleri veri değiştikçe yeniden planla (Android)
@@ -409,7 +423,7 @@ export default function App() {
       {!data.settings.introSeen && data.events.length === 0 && data.students.length === 0 && (
         <Intro onDone={() => undefined} onImport={() => { requestIntent('import-schedule'); go('takvim') }} onStudent={() => { requestIntent('new-student'); go('ozel') }} onLogin={DEFAULT_SERVER ? () => { requestIntent('account'); go('ayarlar') } : undefined} />
       )}
-      {locked && data.settings.lock && <LockScreen lock={data.settings.lock} onUnlock={() => setLocked(false)} />}
+      {locked && data.settings.lock && <LockScreen lock={data.settings.lock} onUnlock={() => { markSeen(); setLocked(false) }} />}
     </div>
   )
 }

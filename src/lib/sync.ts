@@ -17,7 +17,7 @@ import { SERVER_ORIGIN } from './server'
 const LIST_COLLS = ['events', 'students', 'payments', 'books', 'notes', 'holidays', 'tasks', 'exams', 'categories', 'bills', 'billPayments', 'classNotes', 'memos', 'trash'] as const
 type ListColl = (typeof LIST_COLLS)[number]
 /** Cihaza özel ayarlar eşitlenmez */
-const LOCAL_SETTINGS: (keyof Settings)[] = ['lock', 'fontScale', 'autoUpdate', 'introSeen']
+const LOCAL_SETTINGS: (keyof Settings)[] = ['lock', 'lockAfter', 'fontScale', 'autoUpdate', 'introSeen']
 
 const SEP = '\u0001'
 export const recKey = (c: string, i: string) => c + SEP + i

@@ -1,5 +1,29 @@
 /** Uygulama kilidi: PIN düz metin olarak saklanmaz, tuzlanmış özeti saklanır */
 
+const SEEN_KEY = 'da-son-kullanim'
+/** PIN sorulmadan geçebilecek süre (ms) */
+export const lockGraceMs = (min?: number) => Math.max(0, min ?? 15) * 60_000
+/** Uygulamanın en son kullanıldığı an (arka plana geçince / kapanırken kaydedilir; kapatıp açınca da süre işler) */
+export function markSeen() {
+  try {
+    localStorage.setItem(SEEN_KEY, String(Date.now()))
+  } catch {
+    /* depolama dolu */
+  }
+}
+export function lastSeen(): number {
+  try {
+    return Number(localStorage.getItem(SEEN_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+/** Bu kadar süre geçtiyse PIN sorulur. 0 dakika: her açılışta ve her dönüşte. */
+export function needsPin(since: number, min?: number): boolean {
+  const grace = lockGraceMs(min)
+  return grace === 0 || !since || Date.now() - since > grace || Date.now() < since
+}
+
 export interface LockInfo {
   salt: string
   hash: string

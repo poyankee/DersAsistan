@@ -27,6 +27,32 @@ if (misplaced) {
   throw new Error('Paket yanlış klasöre yüklenmiş')
 }
 
+// Görünen alan (klavye açılınca küçülür): pencereler klavyenin altında kalmasın; klavye kapanınca sayfa kaymış kalmasın
+if (typeof window !== 'undefined' && window.visualViewport) {
+  const vv = window.visualViewport
+  const root = document.documentElement
+  let wasOpen = false
+  const sync = () => {
+    const kb = window.innerHeight - vv.height
+    const open = kb > 120
+    root.style.setProperty('--vv-h', `${Math.round(vv.height)}px`)
+    root.style.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`)
+    root.classList.toggle('kb-open', open)
+    // Klavye kapandı: iOS bazen sayfayı kaydırılmış bırakır → üstte / altta boşluk kalır
+    if (wasOpen && !open && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0)
+    wasOpen = open
+  }
+  vv.addEventListener('resize', sync)
+  // Pencere içindeki yazı kutusuna dokununca kutu görünür alana kaydırılır
+  document.addEventListener('focusin', (e) => {
+    const t = e.target as HTMLElement | null
+    if (!t?.closest?.('.modal') || !/INPUT|TEXTAREA|SELECT/.test(t.tagName)) return
+    setTimeout(() => t.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320)
+  })
+  vv.addEventListener('scroll', sync)
+  sync()
+}
+
 // iPhone / web: çevrimdışı açılma ve kalıcı depolama (yalnızca HTTPS'te; Android uygulamasında gerekmez)
 if (!isNative && location.protocol === 'https:' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => undefined)

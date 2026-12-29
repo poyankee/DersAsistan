@@ -162,3 +162,15 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 @media (pointer: coarse) {
   input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: max(16px, 1em) !important; }
 }
+
+/* iPhone: sayfa aşağı çekilince (lastik efekti) üstte boşluk açılmasın; kaydırma yalnızca içerikte olur */
+html, body { overscroll-behavior: none; }
+.content { overscroll-behavior-y: contain; }
+
+/* Klavye açıkken alttan açılan pencere klavyenin üstünde, görünen alanda durur (iPhone / Android).
+   --vv-top ve --vv-h main.tsx'te görünen alana (visualViewport) göre ayarlanır. */
+@media (max-width: 720px) {
+  .modal-backdrop { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }
+  .modal { max-height: calc(var(--vv-h, 100dvh) - 10px); }
+  :root.kb-open .modal-foot { padding-bottom: 12px; }
+}
